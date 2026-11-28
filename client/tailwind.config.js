@@ -21,6 +21,8 @@ export default {
           300: c('gold-300'),
           200: c('gold-200'),
         },
+        'gold-fill': c('gold-fill'),
+        'on-gold': c('on-gold'),
         ink: { 100: c('ink-100'), 400: c('ink-400') },
         profit: c('profit'),
         loss: c('loss'),

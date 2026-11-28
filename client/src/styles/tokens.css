@@ -20,6 +20,10 @@
   --gold-300: 225 199 157;
   --gold-200: 239 225 201;
 
+  /* Brand gold for filled surfaces (buttons) with navy text on top. Same in both themes. */
+  --gold-fill: 200 154 76;
+  --on-gold: 5 11 26;
+
   --ink-100: 238 241 248;
   --ink-400: 154 166 194;
 
@@ -50,7 +54,7 @@
   --ink-100: 10 21 48;
   --ink-400: 84 94 122;
 
-  --profit: 19 128 93;
+  --profit: 15 115 82;
   --loss: 190 52 66;
 
   color-scheme: light;
