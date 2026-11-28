@@ -36,6 +36,16 @@ const schema = new mongoose.Schema(
     /** Whether the CopyFactory side currently has this subscription. */
     copyFactory: { synced: { type: Boolean, default: false }, syncedAt: Date },
 
+    /** Billing state (Phase 4). The renewal job is the only writer of most of this. */
+    billing: {
+      provider: { type: String, enum: ['paystack', 'nowpayments'] }, // what paid last
+      pastDueSince: Date,
+      retriesDone: { type: Number, default: 0 },
+      lastAttemptAt: Date,
+      invoiceSentAt: Date, // crypto renewal invoice or card reminder for the current period
+      pausedAt: Date,
+    },
+
     // Performance-fee bookkeeping (used from Phase 5). Minor units of the account currency.
     highWaterMark: { type: Number, default: 0 },
     cumulativeNetProfit: { type: Number, default: 0 },

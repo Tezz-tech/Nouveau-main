@@ -56,6 +56,21 @@ To rotate: add `2:<new key>`, deploy, re-encrypt old data, then retire key 1.
 | `MOCK_TICK_MS`                     | `15000`                                 | Mock trade simulation step                         |
 | `MOCK_CHAOS`                       | `false`                                 | Random disconnections in the mock                  |
 
+## Payments (Phase 4)
+
+| Variable                     | Default             | Notes                                                                                   |
+| ---------------------------- | ------------------- | --------------------------------------------------------------------------------------- |
+| `PAYSTACK_MODE`              | `mock`              | `live` needs `PAYSTACK_SECRET_KEY` and `API_PUBLIC_URL`                                 |
+| `PAYSTACK_SECRET_KEY`        |                     | Also the webhook signing key                                                            |
+| `NOWPAYMENTS_MODE`           | `mock`              | `live` needs `NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_IPN_SECRET` and `API_PUBLIC_URL`       |
+| `NOWPAYMENTS_API_KEY`        |                     |                                                                                         |
+| `NOWPAYMENTS_IPN_SECRET`     |                     | From the NOWPayments dashboard (shown in full only once)                                |
+| `NOWPAYMENTS_SANDBOX`        | `false`             | Use the sandbox host (confirm its URL first, see docs/PAYMENTS.md)                      |
+| `NOWPAYMENTS_PAY_CURRENCIES` | `usdttrc20,btc,eth` | Coins offered at checkout. Confirm the codes with `GET /v1/currencies`                  |
+| `API_PUBLIC_URL`             |                     | Public base URL of this server, used for webhook URLs. Required when a provider is live |
+| `DEFAULT_USD_NGN_RATE`       | `1600`              | Used only until a super admin sets the rate in Settings                                 |
+| `BILLING_SCHEDULE_MINUTES`   | `30`                | How often the renewal sweep runs                                                        |
+
 ## Client (`client/.env`, see `client/.env.example`)
 
 All are optional and build-time (Vite embeds them in the bundle, so never put secrets here).

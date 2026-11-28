@@ -16,6 +16,9 @@
 3. Open http://localhost:5173, sign in, go to **Accounts**, link a mock account (any server name, a
    numeric account number, any password), then subscribe to a strategy. Simulated trades arrive
    every few seconds. `docs/METAAPI.md` lists inputs that trigger each error path.
+   Subscribing takes you to checkout. In mock mode the "provider" page lets you pay, decline, pay a
+   card that fails on renewal, or pay crypto too little, too much or not at all. See
+   `docs/PAYMENTS.md`.
 4. For admin routes: set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`, run `npm run seed -w server`,
    sign in, enable 2FA, then sign in again with a code.
 

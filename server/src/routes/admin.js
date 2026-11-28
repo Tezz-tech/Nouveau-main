@@ -18,6 +18,12 @@ import {
 } from '../services/strategies.js';
 import { metaApiStats, recalcStrategyStats } from '../services/sync.js';
 import { AppError } from '../lib/errors.js';
+import { settingsPatchSchema } from '@nouveau/shared/payments';
+import { Payment } from '../models/Payment.js';
+import { getSettings, updateSettings } from '../services/settings.js';
+import { publicPayment } from '../services/billing.js';
+import { getProvider } from '../integrations/payments/index.js';
+import { applyResult } from '../services/billing.js';
 
 const maskMaster = (m) => ({
   id: String(m._id),
@@ -37,6 +43,33 @@ export function adminRouter() {
 
   r.get('/ping', (req, res) => res.json({ ok: true, role: req.user.role }));
   r.get('/super-ping', requireRole('super_admin'), (req, res) => res.json({ ok: true }));
+
+  // ----- Settings and payments -----
+  r.get('/settings', async (_req, res) => res.json({ settings: await getSettings() }));
+  r.patch(
+    '/settings',
+    requireRole('super_admin'),
+    validate({ body: settingsPatchSchema }),
+    async (req, res) => {
+      res.json({ settings: await updateSettings(actor(req), req.body, req) });
+    },
+  );
+  r.get('/payments', async (req, res) => {
+    const filter = {};
+    for (const k of ['status', 'provider', 'kind'])
+      if (typeof req.query[k] === 'string') filter[k] = req.query[k];
+    const rows = await Payment.find(filter)
+      .sort({ createdAt: -1 })
+      .limit(Math.min(Number(req.query.limit) || 50, 200));
+    res.json({ payments: await Promise.all(rows.map(publicPayment)) });
+  });
+  // Ask the provider again about a stuck payment.
+  r.post('/payments/:id/recheck', validate({ params: idParams }), async (req, res) => {
+    const p = await Payment.findById(req.valid.params.id);
+    if (!p) throw new AppError(404, 'not_found', 'Payment not found.');
+    await applyResult(p._id, await getProvider(p.provider).verify(p), 'system');
+    res.json({ payment: await publicPayment(await Payment.findById(p._id)) });
+  });
 
   // ----- MetaApi -----
   r.get('/metaapi/stats', async (_req, res) => res.json(await metaApiStats()));

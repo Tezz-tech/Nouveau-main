@@ -10,7 +10,8 @@
     "./auth": "./auth.js",
     "./stats": "./stats.js",
     "./seed": "./seed.js",
-    "./trading": "./trading.js"
+    "./trading": "./trading.js",
+    "./payments": "./payments.js"
   },
   "scripts": {
     "test": "vitest run --passWithNoTests"

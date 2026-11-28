@@ -100,7 +100,26 @@ Details, the verified-versus-unverified table and the mock triggers are in `docs
 - **Queue:** `inline` (in-process, no Redis) or `bullmq`. Job payloads never carry secrets.
 - **Realtime:** `/user` (per-user rooms) and `/admin` (2FA-verified admins), authenticated with the
   access token and the same database checks as HTTP. Redis adapter in production.
-- **Not built yet:** payments (the `dev-activate` route is a stand-in), the fee engine, the
-  designed user app, the admin UI, bots and predictions.
+- **Not built yet:** the fee engine, the designed user app, the admin UI, bots and predictions.
+
+## Phase 4: payments and subscription billing
+
+Details, the verified-versus-unverified table, renewal rules and webhook URLs are in
+`docs/PAYMENTS.md`.
+
+- **Interface:** `PaymentProvider` = `createCheckout`, `verify`, `parseWebhook`, `chargeSaved?`.
+  Paystack (cards in NGN, saved for renewals) and NOWPayments (crypto in USD), each with a `mock`
+  and a `live` adapter. Results are normalised, so the rest of the app never reads provider fields.
+- **Models:** `Payment` (amount, currency, USD price, the FX rate used, reference, status, sanitised
+  events), `PaymentMethod` (encrypted authorization code, card display data), `WebhookEvent`
+  (dedupe), `Setting` (super-admin values). `Subscription.billing` holds renewal state.
+- **One place changes a payment:** `applyResult`. A webhook, the return page, a sweep and the admin
+  recheck all end there, and only the caller that wins the atomic move to `succeeded` fulfils it.
+  Webhooks only prompt a server-side `verify`; they are never trusted for amounts.
+- **Fulfilment:** a first payment activates copying; a renewal moves the period on from the old end
+  and restarts a subscription paused for non-payment.
+- **Billing sweep:** the `billing-sweep` job runs the renewal, retry, past-due, grace, pause and
+  expiry rules (`services/renewals.js`).
+- **Replaces** the Phase 3 `dev-activate` route: nothing is copied until it is paid for.
 
 Data model for later phases is documented here as it is built.

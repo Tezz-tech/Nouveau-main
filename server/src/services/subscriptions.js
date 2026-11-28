@@ -1,3 +1,4 @@
+import { PLAN_DAYS as PERIOD_DAYS } from '@nouveau/shared/payments';
 import { AppError } from '../lib/errors.js';
 import { getMetaApi } from '../integrations/metaapi/index.js';
 import { userFacing } from '../integrations/metaapi/errors.js';
@@ -10,7 +11,6 @@ import { notify } from './notify.js';
 import { ensureDeployed } from './deployment.js';
 
 const DAY = 86_400_000;
-const PERIOD_DAYS = { monthly: 30, quarterly: 90 };
 
 /** Allowed status changes. Anything else is a bug and is refused. */
 const TRANSITIONS = {
@@ -340,3 +340,105 @@ export const pauseOwned = async (user, id, req) => {
 };
 export const cancelOwned = async (user, id, req) =>
   cancelSubscription((await loadOwned(user._id, id))._id, { actor: user._id, req });
+
+/** Stop copying for good because the paid period ended or payment never came. */
+export async function expireSubscription(id, { reason, actor, req } = {}) {
+  const sub = await Subscription.findById(id);
+  if (!sub) throw new AppError(404, 'not_found', 'Subscription not found.');
+  if (!TRANSITIONS[sub.status].includes('expired')) return sub;
+  if (sub.startedAt) {
+    const [strategy, account] = await Promise.all([
+      Strategy.findById(sub.strategy),
+      TradingAccount.findById(sub.tradingAccount),
+    ]);
+    await stopCopying(sub, strategy, account);
+    await Strategy.updateOne({ _id: strategy._id, copiers: { $gt: 0 } }, { $inc: { copiers: -1 } });
+  }
+  await transition(sub, 'expired', {
+    actor,
+    req,
+    reason,
+    extra: { autoRenew: false, 'copyFactory.synced': false },
+  });
+  await notify(sub.user, {
+    type: 'subscription.expired',
+    title: 'Your subscription has ended',
+    body: 'Copying has stopped. Subscribe again any time to restart it.',
+    data: { subscriptionId: String(sub._id) },
+    email: true,
+  });
+  return sub;
+}
+
+/** Turn renewal on or off. Off means copying simply ends when the paid period does. */
+export async function setAutoRenew(user, id, enabled, req) {
+  const sub = await loadOwned(user._id, id);
+  if (!['active', 'past_due', 'paused', 'pending_payment'].includes(sub.status))
+    throw new AppError(409, 'not_editable', 'This subscription has ended.');
+  const before = sub.autoRenew;
+  sub.autoRenew = enabled;
+  await sub.save();
+  await audit(req, {
+    actor: user._id,
+    action: 'subscription.auto_renew',
+    target: { kind: 'subscription', id: sub._id },
+    before: { autoRenew: before },
+    after: { autoRenew: enabled },
+  });
+  emitToUser(sub.user, 'subscription:updated', publicSubscription(sub));
+  return sub;
+}
+
+/** Payment is late: copying continues through the grace period, but the user is told. */
+export async function markPastDue(id, { now = new Date() } = {}) {
+  const sub = await Subscription.findById(id);
+  if (!sub || sub.status !== 'active') return sub;
+  await transition(sub, 'past_due', {
+    extra: { 'billing.pastDueSince': now, 'billing.retriesDone': 0 },
+  });
+  return sub;
+}
+
+/**
+ * A renewal payment arrived: move the period forward and, if the subscription was past due or
+ * paused for non-payment, bring it back to active. The new period starts where the old one ended
+ * (or now, if that is in the past), so paying early never loses days.
+ */
+export async function applyRenewal(id, { provider, actor, now = new Date() } = {}) {
+  const sub = await Subscription.findById(id);
+  if (!sub) throw new AppError(404, 'not_found', 'Subscription not found.');
+  if (!['active', 'past_due', 'paused'].includes(sub.status)) return sub;
+  if (sub.status === 'paused' && sub.pauseReason !== 'unpaid_fee') return sub;
+
+  const start = sub.currentPeriodEnd && sub.currentPeriodEnd > now ? sub.currentPeriodEnd : now;
+  const dates = {
+    currentPeriodStart: start,
+    currentPeriodEnd: new Date(start.getTime() + PERIOD_DAYS[sub.plan] * DAY),
+  };
+  const cleared = {
+    'billing.provider': provider ?? sub.billing?.provider,
+    'billing.pastDueSince': undefined,
+    'billing.retriesDone': 0,
+    'billing.invoiceSentAt': undefined,
+    'billing.pausedAt': undefined,
+  };
+  if (sub.status === 'active') {
+    for (const [k, v] of Object.entries({ ...dates, ...cleared })) sub.set(k, v);
+    await sub.save();
+    await audit(null, {
+      actor,
+      action: 'subscription.renewed',
+      target: { kind: 'subscription', id: sub._id },
+      after: { currentPeriodEnd: dates.currentPeriodEnd },
+    });
+    emitToUser(sub.user, 'subscription:updated', publicSubscription(sub));
+  } else if (sub.status === 'past_due') {
+    await transition(sub, 'active', { actor, extra: { ...dates, ...cleared } });
+  } else {
+    // Paused for non-payment: set the new period, then restart copying.
+    for (const [k, v] of Object.entries({ ...dates, ...cleared })) sub.set(k, v);
+    await sub.save();
+    await activateSubscription(sub._id, { actor });
+  }
+  return Subscription.findById(id);
+}

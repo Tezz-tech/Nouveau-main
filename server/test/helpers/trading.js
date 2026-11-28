@@ -8,6 +8,7 @@ import { registerJobs } from '../../src/jobs/index.js';
 import { getQueue } from '../../src/queue/index.js';
 import { issueSession } from '../../src/services/tokens.js';
 import { createMaster, createStrategy, setStrategyStatus } from '../../src/services/strategies.js';
+import { activateSubscription } from '../../src/services/subscriptions.js';
 import { TradingAccount } from '../../src/models/TradingAccount.js';
 import { MasterAccount } from '../../src/models/MasterAccount.js';
 import { Strategy } from '../../src/models/Strategy.js';
@@ -15,6 +16,11 @@ import { Subscription } from '../../src/models/Subscription.js';
 import { CopiedTrade } from '../../src/models/CopiedTrade.js';
 import { EquitySnapshot } from '../../src/models/EquitySnapshot.js';
 import { Notification } from '../../src/models/Notification.js';
+import { Payment } from '../../src/models/Payment.js';
+import { PaymentMethod } from '../../src/models/PaymentMethod.js';
+import { WebhookEvent } from '../../src/models/WebhookEvent.js';
+import { Setting } from '../../src/models/Setting.js';
+import { setPayments } from '../../src/integrations/payments/index.js';
 
 export const bearer = (t) => ({ Authorization: `Bearer ${t}` });
 
@@ -32,12 +38,17 @@ export function useTradingEnv() {
         CopiedTrade,
         EquitySnapshot,
         Notification,
+        Payment,
+        PaymentMethod,
+        WebhookEvent,
+        Setting,
       ].map((m) => m.deleteMany({})),
     );
     ctx.raw = createMockMetaApi({ speed: 0 });
     ctx.gw = withResilience(ctx.raw, { baseMs: 1, sleep: async () => {} });
     setMetaApi(ctx.gw);
     ctx.events.length = 0;
+    setPayments(null); // a fresh mock payment provider every test
     setRealtimeSink((e) => ctx.events.push(e));
     await registerJobs();
   });
@@ -130,8 +141,9 @@ export async function activeSubscription(ctx, session, strategy, { risk, account
     .post('/api/subscriptions')
     .set(bearer(session.token))
     .send({ strategyId: String(strategy._id), tradingAccountId: linked.id, plan: 'monthly', risk });
-  const activated = await request(app)
-    .post(`/api/subscriptions/${sub.body.subscription.id}/dev-activate`)
-    .set(bearer(session.token));
-  return { account: linked, subscription: activated.body.subscription, res: activated };
+  // Payment has its own tests (billing.test.js); here copying is started directly.
+  await activateSubscription(sub.body.subscription.id, { actor: session.id });
+  const res = await request(app).get('/api/subscriptions').set(bearer(session.token));
+  const subscription = res.body.subscriptions.find((x) => x.id === sub.body.subscription.id);
+  return { account: linked, subscription, res };
 }

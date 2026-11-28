@@ -53,14 +53,17 @@ verified with a TOTP code (otherwise `403 two_factor_required`).
 
 ### MetaApi and strategy management
 
-| Method   | Path                                 | Notes                                                                                                     |
-| -------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| GET      | `/admin/metaapi/stats`               | Deployed MetaApi accounts, estimated monthly cost, idle candidates                                        |
-| GET/POST | `/admin/master-accounts`             | Provision a master (PROVIDER) account. The password is not stored                                         |
-| GET/POST | `/admin/strategies`                  | List all, or create a strategy bound to a master and to a CopyFactory strategy                            |
-| PATCH    | `/admin/strategies/:id`              | Edit (renaming updates CopyFactory). The slug is immutable                                                |
-| POST     | `/admin/strategies/:id/status`       | `draft`, `live`, `paused`, `retired`. Pausing or retiring pauses every active subscriber (reason `admin`) |
-| POST     | `/admin/strategies/:id/recalc-stats` | Recompute stats from the master's history now                                                             |
+| Method    | Path                                 | Notes                                                                                                                                                     |
+| --------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET       | `/admin/metaapi/stats`               | Deployed MetaApi accounts, estimated monthly cost, idle candidates                                                                                        |
+| GET/PATCH | `/admin/settings`                    | Billing settings; PATCH is super admin only and audited: `usdNgnRate, graceDays, renewDaysBefore, retryDays, expireAfterPausedDays, paymentWindowMinutes` |
+| GET       | `/admin/payments`                    | Filter by `status`, `provider`, `kind`; `limit`                                                                                                           |
+| POST      | `/admin/payments/:id/recheck`        | Ask the provider again about a stuck payment                                                                                                              |
+| GET/POST  | `/admin/master-accounts`             | Provision a master (PROVIDER) account. The password is not stored                                                                                         |
+| GET/POST  | `/admin/strategies`                  | List all, or create a strategy bound to a master and to a CopyFactory strategy                                                                            |
+| PATCH     | `/admin/strategies/:id`              | Edit (renaming updates CopyFactory). The slug is immutable                                                                                                |
+| POST      | `/admin/strategies/:id/status`       | `draft`, `live`, `paused`, `retired`. Pausing or retiring pauses every active subscriber (reason `admin`)                                                 |
+| POST      | `/admin/strategies/:id/recalc-stats` | Recompute stats from the master's history now                                                                                                             |
 
 ## Strategies (public) `/api/strategies`
 
@@ -83,15 +86,38 @@ verified with a TOTP code (otherwise `403 two_factor_required`).
 
 ## Subscriptions `/api/subscriptions` (signed in)
 
-| Method | Path                | Notes                                                                                                                                        |
-| ------ | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/`                 | The user's subscriptions                                                                                                                     |
-| POST   | `/`                 | `strategyId, tradingAccountId, plan, risk?`. Created as `pending_payment`; nothing is copied yet                                             |
-| PATCH  | `/:id/risk`         | `multiplier, maxDrawdownPct, maxRiskPerTradePct, symbolFilter`. Pushed to CopyFactory while active                                           |
-| POST   | `/:id/pause`        | Pauses copying (`pauseReason: user`)                                                                                                         |
-| POST   | `/:id/resume`       | Only for pauses the user or a stop-out caused; others restart by themselves                                                                  |
-| POST   | `/:id/cancel`       |                                                                                                                                              |
-| POST   | `/:id/dev-activate` | **Temporary.** Starts copying without payment. Exists only outside production while payments are mocked; replaced by real payment in Phase 4 |
+| Method | Path              | Notes                                                                                              |
+| ------ | ----------------- | -------------------------------------------------------------------------------------------------- |
+| GET    | `/`               | The user's subscriptions                                                                           |
+| POST   | `/`               | `strategyId, tradingAccountId, plan, risk?`. Created as `pending_payment`; nothing is copied yet   |
+| PATCH  | `/:id/risk`       | `multiplier, maxDrawdownPct, maxRiskPerTradePct, symbolFilter`. Pushed to CopyFactory while active |
+| POST   | `/:id/pause`      | Pauses copying (`pauseReason: user`)                                                               |
+| POST   | `/:id/resume`     | Only for pauses the user or a stop-out caused; others restart by themselves                        |
+| POST   | `/:id/cancel`     |                                                                                                    |
+| POST   | `/:id/auto-renew` | `{enabled}`. Off means copying ends when the paid period does (nothing is charged again)           |
+
+## Billing `/api/billing` (signed in)
+
+Details, verification status and the renewal rules are in `docs/PAYMENTS.md`. A subscription is
+created as `pending_payment`; nothing is copied until a payment for it succeeds.
+
+| Method | Path                           | Notes                                                                                                                                                                                                                                         |
+| ------ | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/summary`                     | Payments (newest 30), saved cards, the USD to NGN rate, offered crypto coins                                                                                                                                                                  |
+| POST   | `/checkout`                    | `subscriptionId, provider (paystack or nowpayments), payCurrency?`. Needs a verified email. Returns the payment: `checkoutUrl` for card; `crypto {payAddress, payAmount, payCurrency, network, qr}` for crypto. Re-uses a still-open checkout |
+| GET    | `/payments/:id`                | One of your payments                                                                                                                                                                                                                          |
+| POST   | `/payments/:id/verify`         | Asks the provider (never trusts the browser) and settles the payment if it was paid                                                                                                                                                           |
+| POST   | `/subscriptions/:id/pay-saved` | Charge the default saved card now (past due, paused for non-payment, or paying early). `409 no_saved_card`, `402 card_declined`                                                                                                               |
+| POST   | `/methods/:id/default`         | Make a saved card the default                                                                                                                                                                                                                 |
+| DELETE | `/methods/:id`                 | Remove a saved card (it is no longer used for renewals)                                                                                                                                                                                       |
+| POST   | `/mock/:id/complete`           | **Development only**, and only while that provider is mocked. `{outcome}` plays the provider's part and delivers a signed webhook through the real handler                                                                                    |
+
+## Webhooks `/api/webhooks/:provider` (no login; the signature is the credential)
+
+`POST /api/webhooks/paystack` (header `x-paystack-signature`) and `POST /api/webhooks/nowpayments`
+(header `x-nowpayments-sig`). The body is read raw. `200`: processed, duplicate, or unknown
+reference. `401`: missing or bad signature. `400`: empty or malformed body. `500`: processing failed
+(the provider should retry).
 
 ## Notifications `/api/notifications` (signed in)
 
@@ -109,4 +135,5 @@ room. The `/admin` namespace needs an admin with a 2FA-verified session.
 | `trade:opened` / `trade:closed` | A copied trade (money in minor units)                                                                                                |
 | `equity:update`                 | `{accountId, balance, equity, currency, at}`                                                                                         |
 | `subscription:updated`          | The subscription                                                                                                                     |
+| `payment:updated`               | `{id, status}` (the checkout page re-fetches)                                                                                        |
 | `notification:new`              | `{id, type, title, body, data, createdAt}`                                                                                           |

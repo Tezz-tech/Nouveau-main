@@ -1,17 +1,16 @@
 import { Router } from 'express';
 import { createSubscriptionSchema, riskSchema, idParams } from '@nouveau/shared/trading';
-import { env } from '../config/env.js';
-import { AppError } from '../lib/errors.js';
 import { authenticate, requireVerifiedEmail } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { Subscription } from '../models/Subscription.js';
+import { autoRenewSchema } from '@nouveau/shared/payments';
 import {
   createSubscription,
-  activateSubscription,
   pauseOwned,
   resumeSubscription,
   cancelOwned,
   updateRisk,
+  setAutoRenew,
   publicSubscription,
 } from '../services/subscriptions.js';
 
@@ -62,19 +61,17 @@ export function subscriptionsRouter() {
     });
   });
 
-  // TEMPORARY, until payments arrive in Phase 4: lets a developer start copying without paying.
-  // Exists only outside production and only while the payment providers are mocked.
-  if (env.NODE_ENV !== 'production' && env.PAYSTACK_MODE === 'mock') {
-    r.post('/:id/dev-activate', validate({ params: idParams }), async (req, res) => {
-      const sub = await Subscription.findOne({ _id: req.valid.params.id, user: req.user.id });
-      if (!sub) throw new AppError(404, 'not_found', 'Subscription not found.');
+  r.post(
+    '/:id/auto-renew',
+    validate({ params: idParams, body: autoRenewSchema }),
+    async (req, res) => {
       res.json({
         subscription: publicSubscription(
-          await activateSubscription(sub._id, { actor: req.user.id, req }),
+          await setAutoRenew(owner(req), req.valid.params.id, req.body.enabled, req),
         ),
       });
-    });
-  }
+    },
+  );
 
   return r;
 }

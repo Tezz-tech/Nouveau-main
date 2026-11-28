@@ -92,6 +92,7 @@ function Trades({ accountId, currency }) {
 }
 
 function Subscriptions({ account }) {
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: ['subs'] });
   const { data: strategies = [] } = useQuery({
@@ -110,11 +111,8 @@ function Subscriptions({ account }) {
   });
   const create = useMutation({
     mutationFn: (b) => post('/subscriptions', b),
-    onSuccess: async (d) => {
-      // Payments arrive in a later phase; in development this starts copying straight away.
-      if (import.meta.env.DEV) await post(`/subscriptions/${d.subscription.id}/dev-activate`);
-      refresh();
-    },
+    // Nothing is copied until it is paid for: go straight to checkout.
+    onSuccess: (d) => navigate(`/app/billing/checkout/${d.subscription.id}`),
   });
   const nameOf = (id) => strategies.find((s) => s.id === id)?.name ?? 'Strategy';
 
@@ -137,6 +135,13 @@ function Subscriptions({ account }) {
             </div>
             <div className="flex items-center gap-2">
               <StatusPill tone={STATUS_TONE[s.status]}>{s.status.replace('_', ' ')}</StatusPill>
+              {(s.status === 'pending_payment' ||
+                s.status === 'past_due' ||
+                (s.status === 'paused' && s.pauseReason === 'unpaid_fee')) && (
+                <Link to={`/app/billing/checkout/${s.id}`}>
+                  <Button size="sm">Pay</Button>
+                </Link>
+              )}
               {['active', 'past_due'].includes(s.status) && (
                 <Button
                   size="sm"
@@ -217,7 +222,7 @@ function Subscriptions({ account }) {
         )}
         <div className="sm:col-span-4">
           <Button type="submit" loading={create.isPending}>
-            {import.meta.env.DEV ? 'Subscribe and start (dev: no payment)' : 'Subscribe'}
+            Subscribe
           </Button>
         </div>
       </form>

@@ -15,6 +15,10 @@ export const REDACT_PATHS = [
   '*.secret',
   '*.apiKey',
   '*.authorization_code',
+  '*.authorizationCode',
+  '*.authorizationCodeEnc',
+  'req.headers["x-paystack-signature"]',
+  'req.headers["x-nowpayments-sig"]',
 ];
 
 export function createLogger(opts = {}) {

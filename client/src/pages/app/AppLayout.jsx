@@ -20,6 +20,9 @@ function Shell() {
           <Link to="/app/accounts" className="text-ink-400 hover:text-ink-100">
             Accounts
           </Link>
+          <Link to="/app/billing" className="text-ink-400 hover:text-ink-100">
+            Billing
+          </Link>
           <Link to="/strategies" className="text-ink-400 hover:text-ink-100">
             Strategies
           </Link>

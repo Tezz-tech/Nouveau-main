@@ -10,6 +10,8 @@ import healthRouter from './routes/health.js';
 import { authRouter } from './routes/auth.js';
 import { adminRouter } from './routes/admin.js';
 import { accountsRouter } from './routes/accounts.js';
+import { billingRouter } from './routes/billing.js';
+import { webhooksRouter } from './routes/webhooks.js';
 import { subscriptionsRouter } from './routes/subscriptions.js';
 import { strategiesRouter, notificationsRouter } from './routes/catalog.js';
 import { createLimiters, sanitizeInput } from './middleware/security.js';
@@ -34,6 +36,8 @@ export function createApp(opts = {}) {
   );
   app.use(helmet());
   app.use(cors({ origin: env.clientOrigins, credentials: true }));
+  // Webhooks need the raw bytes for signature checks, so they are mounted before the JSON parser.
+  app.use('/api/webhooks', webhooksRouter());
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
   app.use(sanitizeInput);
@@ -43,6 +47,7 @@ export function createApp(opts = {}) {
   app.use('/api/strategies', strategiesRouter());
   app.use('/api/accounts', accountsRouter(limiters));
   app.use('/api/subscriptions', subscriptionsRouter());
+  app.use('/api/billing', billingRouter(limiters));
   app.use('/api/notifications', notificationsRouter());
   app.use('/api/admin', adminRouter());
 

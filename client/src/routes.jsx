@@ -41,6 +41,13 @@ export const routes = [
       { index: true, element: <Navigate to="accounts" replace /> },
       { path: 'accounts', ...lazyRoute(() => import('./pages/app/Accounts.jsx')) },
       { path: 'accounts/:id', ...lazyRoute(() => import('./pages/app/AccountDetail.jsx')) },
+      { path: 'billing', ...lazyRoute(() => import('./pages/app/Billing.jsx')) },
+      {
+        path: 'billing/checkout/:subscriptionId',
+        ...lazyRoute(() => import('./pages/app/Checkout.jsx')),
+      },
+      { path: 'billing/return', ...lazyRoute(() => import('./pages/app/BillingReturn.jsx')) },
+      { path: 'billing/mock-checkout', ...lazyRoute(() => import('./pages/app/MockCheckout.jsx')) },
     ],
   },
   // Token / type / component review page. Outside the public shell on purpose.

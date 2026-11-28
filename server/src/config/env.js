@@ -59,6 +59,21 @@ const schema = z.object({
     .default('false')
     .transform((v) => v === 'true'), // random disconnections and stop-outs in dev
 
+  // Payments (live mode only; mock mode needs none of these)
+  API_PUBLIC_URL: z.string().url().optional(), // where providers reach this server, for webhook URLs
+  PAYSTACK_SECRET_KEY: z.string().optional(),
+  NOWPAYMENTS_API_KEY: z.string().optional(),
+  NOWPAYMENTS_IPN_SECRET: z.string().optional(),
+  NOWPAYMENTS_SANDBOX: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  // Crypto assets offered at checkout (NOWPayments codes, lowercase). Confirm against GET /v1/currencies.
+  NOWPAYMENTS_PAY_CURRENCIES: z.string().default('usdttrc20,btc,eth'),
+  // Used only until a super-admin sets the rate in Settings.
+  DEFAULT_USD_NGN_RATE: z.coerce.number().positive().default(1600),
+  BILLING_SCHEDULE_MINUTES: z.coerce.number().int().min(1).default(30),
+
   // Seeding
   SEED_ADMIN_EMAIL: z.string().email().optional(),
   SEED_ADMIN_PASSWORD: z.string().min(10).optional(),
@@ -83,6 +98,21 @@ export function loadEnv(source = process.env) {
       'Invalid environment configuration:\n  METAAPI_TOKEN is required when METAAPI_MODE=live',
     );
   }
+  const need = (cond, msg) => {
+    if (cond) throw new Error(`Invalid environment configuration:\n  ${msg}`);
+  };
+  need(
+    env.PAYSTACK_MODE === 'live' && !env.PAYSTACK_SECRET_KEY,
+    'PAYSTACK_SECRET_KEY is required when PAYSTACK_MODE=live',
+  );
+  need(
+    env.NOWPAYMENTS_MODE === 'live' && (!env.NOWPAYMENTS_API_KEY || !env.NOWPAYMENTS_IPN_SECRET),
+    'NOWPAYMENTS_API_KEY and NOWPAYMENTS_IPN_SECRET are required when NOWPAYMENTS_MODE=live',
+  );
+  need(
+    (env.PAYSTACK_MODE === 'live' || env.NOWPAYMENTS_MODE === 'live') && !env.API_PUBLIC_URL,
+    'API_PUBLIC_URL is required when a payment provider is live (it is used in webhook URLs)',
+  );
   if (prod && env.MAIL_MODE === 'smtp' && !env.SMTP_URL) {
     throw new Error(
       'Invalid environment configuration:\n  SMTP_URL is required when MAIL_MODE=smtp',
@@ -94,6 +124,9 @@ export function loadEnv(source = process.env) {
     ENCRYPTION_KEYS: env.ENCRYPTION_KEYS ?? DEV_ENC_KEYS,
     clientOrigins: env.CLIENT_ORIGINS.split(',').map((s) => s.trim()),
     clientUrl: env.CLIENT_ORIGINS.split(',')[0].trim(),
+    payCurrencies: env.NOWPAYMENTS_PAY_CURRENCIES.split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
     queueMode: env.QUEUE_MODE ?? (prod ? 'bullmq' : 'inline'),
     schedulerEnabled: env.SCHEDULER_ENABLED ?? env.NODE_ENV !== 'test',
   });
