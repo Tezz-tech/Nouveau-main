@@ -19,6 +19,11 @@ const userSchema = new mongoose.Schema(
       secretEnc: { type: String, select: false }, // AES-256-GCM
       pendingSecretEnc: { type: String, select: false },
       lastStep: { type: Number, select: false }, // last accepted TOTP time step (replay guard)
+      // Single-use backup codes, stored as SHA-256 hashes (codes carry 50 bits of randomness).
+      recoveryCodes: {
+        type: [{ _id: false, hash: String, usedAt: Date }],
+        select: false,
+      },
     },
 
     failedLogins: { type: Number, default: 0 },
@@ -38,6 +43,7 @@ userSchema.set('toJSON', {
     delete ret.twoFactor?.secretEnc;
     delete ret.twoFactor?.pendingSecretEnc;
     delete ret.twoFactor?.lastStep;
+    delete ret.twoFactor?.recoveryCodes;
     delete ret.__v;
     return ret;
   },

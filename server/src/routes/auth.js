@@ -122,6 +122,20 @@ export function authRouter(limiters) {
     },
   );
 
+  r.get('/2fa/recovery-codes', authenticate, async (req, res) => {
+    res.json({ remaining: await auth.recoveryCodesRemaining(req.user.id) });
+  });
+
+  r.post(
+    '/2fa/recovery-codes',
+    strict,
+    authenticate,
+    validate({ body: disable2faSchema }), // same proof as disabling: password + current code
+    async (req, res) => {
+      res.json(await auth.regenerateRecoveryCodes(req.user.id, req.body, req));
+    },
+  );
+
   // ----- Sessions -----
   r.get('/sessions', authenticate, async (req, res) => {
     res.json({ sessions: await auth.listSessions(req.user.id, req.user.sid) });

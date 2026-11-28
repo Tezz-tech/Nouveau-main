@@ -27,6 +27,14 @@ export const loginSchema = z.object({
   email,
   password: z.string().min(1).max(128),
   totp: totpCode.optional(),
+  /** One of the single-use backup codes, used instead of `totp` when the phone is lost. */
+  recoveryCode: z
+    .string()
+    .trim()
+    .min(8)
+    .max(24)
+    .regex(/^[a-zA-Z0-9-]+$/)
+    .optional(),
 });
 
 export const tokenSchema = z.object({ token });

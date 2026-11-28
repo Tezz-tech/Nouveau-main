@@ -81,5 +81,9 @@ export async function enableTotp(accessToken) {
     .post('/api/auth/2fa/enable')
     .set(bearer(accessToken))
     .send({ code: totpAt(setup.body.secret, -30) });
-  return { secret: setup.body.secret, accessToken: enable.body.accessToken };
+  return {
+    secret: setup.body.secret,
+    accessToken: enable.body.accessToken,
+    recoveryCodes: enable.body.recoveryCodes,
+  };
 }

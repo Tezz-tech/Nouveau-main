@@ -1,4 +1,5 @@
 import argon2 from 'argon2';
+import { randomBytes } from 'node:crypto';
 import { generateSecret, generateURI, verifySync } from 'otplib';
 import QRCode from 'qrcode';
 import { modeForUserType } from '@nouveau/shared';
@@ -67,7 +68,7 @@ async function sendVerification(user) {
   await emails.sendVerificationEmail(user.email, token);
 }
 
-export async function login({ email, password, totp }, req) {
+export async function login({ email, password, totp, recoveryCode }, req) {
   const user = await User.findOne({ email }).select(
     '+passwordHash +twoFactor.secretEnc +twoFactor.lastStep',
   );
@@ -96,13 +97,28 @@ export async function login({ email, password, totp }, req) {
 
   let mfa = false;
   if (user.twoFactor.enabled) {
-    if (!totp)
+    if (!totp && !recoveryCode)
       throw new AppError(
         401,
         'two_factor_required',
-        'Enter the 6-digit code from your authenticator app.',
+        'Enter the 6-digit code from your authenticator app, or a recovery code.',
       );
-    if (!(await consumeTotp(user, totp))) return failLogin(user, req, 'bad_totp');
+    if (recoveryCode) {
+      if (!(await consumeRecoveryCode(user._id, recoveryCode)))
+        return failLogin(user, req, 'bad_totp');
+      await audit(req, {
+        actor: user._id,
+        action: 'auth.2fa_recovery_code_used',
+        target: { kind: 'user', id: user._id },
+      });
+      await emails.sendSecurityNotice(
+        user.email,
+        'A recovery code was used',
+        'One of your Nouveau recovery codes was used to sign in. If this was not you, change your password and regenerate your codes now.',
+      );
+    } else if (!(await consumeTotp(user, totp))) {
+      return failLogin(user, req, 'bad_totp');
+    }
     mfa = true;
   }
 
@@ -265,6 +281,58 @@ async function consumeTotp(user, code) {
   return !!claimed;
 }
 
+const RECOVERY_CODE_COUNT = 8;
+const normalizeRecovery = (code) => code.replace(/-/g, '').toLowerCase();
+
+/** Make a fresh set of recovery codes. Returns display codes ("xxxxx-xxxxx") and their hashes. */
+function newRecoveryCodes() {
+  const codes = Array.from({ length: RECOVERY_CODE_COUNT }, () => {
+    const raw = randomBytes(10).toString('hex').slice(0, 10);
+    return `${raw.slice(0, 5)}-${raw.slice(5)}`;
+  });
+  return {
+    codes,
+    stored: codes.map((c) => ({ hash: sha256(normalizeRecovery(c)) })),
+  };
+}
+
+/** Atomically mark one unused recovery code as used. True if a code matched. */
+async function consumeRecoveryCode(userId, code) {
+  const hash = sha256(normalizeRecovery(code));
+  const res = await User.updateOne(
+    { _id: userId, 'twoFactor.recoveryCodes': { $elemMatch: { hash, usedAt: null } } },
+    { $set: { 'twoFactor.recoveryCodes.$.usedAt': new Date() } },
+  );
+  return res.modifiedCount === 1;
+}
+
+/** Replace all recovery codes. Needs the password and a current TOTP code. Returns the new codes. */
+export async function regenerateRecoveryCodes(userId, { password, code }, req) {
+  const user = await User.findById(userId).select(
+    '+passwordHash +twoFactor.secretEnc +twoFactor.lastStep',
+  );
+  if (!user.twoFactor.enabled)
+    throw new AppError(400, '2fa_not_enabled', 'Two-factor authentication is not on.');
+  if (!(await argon2.verify(user.passwordHash, password).catch(() => false)))
+    throw new AppError(400, 'wrong_password', 'Your password is incorrect.');
+  if (!(await consumeTotp(user, code)))
+    throw new AppError(400, 'invalid_totp', 'That code is incorrect or already used.');
+  const { codes, stored } = newRecoveryCodes();
+  await User.updateOne({ _id: userId }, { 'twoFactor.recoveryCodes': stored });
+  await audit(req, {
+    actor: userId,
+    action: 'auth.2fa_recovery_codes_regenerated',
+    target: { kind: 'user', id: userId },
+  });
+  return { recoveryCodes: codes };
+}
+
+/** How many unused recovery codes remain, so the UI can nudge users to regenerate. */
+export async function recoveryCodesRemaining(userId) {
+  const user = await User.findById(userId).select('+twoFactor.recoveryCodes');
+  return (user.twoFactor.recoveryCodes ?? []).filter((c) => !c.usedAt).length;
+}
+
 export async function setupTwoFactor(userId) {
   const user = await User.findById(userId);
   if (user.twoFactor.enabled)
@@ -286,12 +354,14 @@ export async function enableTwoFactor(userId, code, sid, req) {
       'invalid_totp',
       'That code is incorrect. Check your authenticator app and try again.',
     );
+  const { codes, stored } = newRecoveryCodes();
   await User.updateOne(
     { _id: userId },
     {
       'twoFactor.enabled': true,
       'twoFactor.secretEnc': pending,
       'twoFactor.lastStep': res.timeStep,
+      'twoFactor.recoveryCodes': stored,
       $unset: { 'twoFactor.pendingSecretEnc': 1 },
     },
   );
@@ -308,7 +378,8 @@ export async function enableTwoFactor(userId, code, sid, req) {
     'Two-factor authentication turned on',
     'Two-factor authentication was enabled on your Nouveau account. Other devices were signed out.',
   );
-  return { accessToken: signAccessToken(user, { sid, mfa: true }) };
+  // Recovery codes are shown exactly once; only their hashes are stored.
+  return { accessToken: signAccessToken(user, { sid, mfa: true }), recoveryCodes: codes };
 }
 
 export async function disableTwoFactor(userId, { password, code }, req) {
@@ -324,7 +395,14 @@ export async function disableTwoFactor(userId, { password, code }, req) {
     throw new AppError(400, 'invalid_totp', 'That code is incorrect or already used.');
   await User.updateOne(
     { _id: userId },
-    { 'twoFactor.enabled': false, $unset: { 'twoFactor.secretEnc': 1, 'twoFactor.lastStep': 1 } },
+    {
+      'twoFactor.enabled': false,
+      $unset: {
+        'twoFactor.secretEnc': 1,
+        'twoFactor.lastStep': 1,
+        'twoFactor.recoveryCodes': 1,
+      },
+    },
   );
   await audit(req, {
     actor: userId,

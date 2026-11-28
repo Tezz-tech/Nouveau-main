@@ -46,6 +46,6 @@ Nouveau is an npm-workspaces monorepo.
   test unless a test opts in with `createApp({ rateLimits: true })`.
 - **Audit:** `audit(req, {...})` records register, login (ok and failed), lockout, resets, 2FA changes,
   session revocation and refresh-token reuse. Sensitive keys are redacted.
-- **Not yet built:** 2FA recovery codes, email-change flow, account deletion, country allowlist.
+- **Not yet built:** email-change flow, account deletion, country allowlist.
 
 Data model for later phases is documented here as it is built.
