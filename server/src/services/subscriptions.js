@@ -1,0 +1,342 @@
+import { AppError } from '../lib/errors.js';
+import { getMetaApi } from '../integrations/metaapi/index.js';
+import { userFacing } from '../integrations/metaapi/errors.js';
+import { Subscription, LIVE_STATUSES } from '../models/Subscription.js';
+import { Strategy } from '../models/Strategy.js';
+import { TradingAccount } from '../models/TradingAccount.js';
+import { emitToUser } from '../realtime/index.js';
+import { audit } from './audit.js';
+import { notify } from './notify.js';
+import { ensureDeployed } from './deployment.js';
+
+const DAY = 86_400_000;
+const PERIOD_DAYS = { monthly: 30, quarterly: 90 };
+
+/** Allowed status changes. Anything else is a bug and is refused. */
+const TRANSITIONS = {
+  pending_payment: ['active', 'cancelled', 'expired'],
+  active: ['paused', 'past_due', 'cancelled', 'expired'],
+  past_due: ['active', 'paused', 'cancelled', 'expired'],
+  paused: ['active', 'cancelled', 'expired'],
+  cancelled: [],
+  expired: [],
+};
+
+/** Pause reasons a user may undo themselves. The others are cleared by the system or an admin. */
+const USER_RESUMABLE = ['user', 'risk_limit'];
+
+/** One place for every status change: validates it, audits it, and pushes it to the user. */
+async function transition(sub, to, { reason, actor, req, extra = {} } = {}) {
+  if (!TRANSITIONS[sub.status].includes(to)) {
+    throw new AppError(
+      409,
+      'invalid_transition',
+      `A ${sub.status.replace('_', ' ')} subscription cannot become ${to.replace('_', ' ')}.`,
+    );
+  }
+  const from = sub.status;
+  sub.status = to;
+  sub.pauseReason = to === 'paused' ? reason : undefined;
+  for (const [path, value] of Object.entries(extra)) sub.set(path, value); // supports dotted paths
+  await sub.save();
+  await audit(req ?? null, {
+    actor,
+    action: `subscription.${to}`,
+    target: { kind: 'subscription', id: sub._id },
+    before: { status: from },
+    after: { status: to },
+    meta: reason ? { reason } : undefined,
+  });
+  emitToUser(sub.user, 'subscription:updated', publicSubscription(sub));
+  return sub;
+}
+
+export function publicSubscription(s) {
+  return {
+    id: String(s._id),
+    strategy: String(s.strategy?._id ?? s.strategy),
+    tradingAccount: String(s.tradingAccount?._id ?? s.tradingAccount),
+    plan: s.plan,
+    status: s.status,
+    pauseReason: s.pauseReason,
+    risk: s.risk,
+    currentPeriodStart: s.currentPeriodStart,
+    currentPeriodEnd: s.currentPeriodEnd,
+    autoRenew: s.autoRenew,
+    startedAt: s.startedAt,
+    cancelledAt: s.cancelledAt,
+    createdAt: s.createdAt,
+  };
+}
+
+/** Subscription risk settings in the form the MetaApi gateway wants. */
+const gatewaySettings = (sub) => ({
+  multiplier: sub.risk.multiplier,
+  maxDrawdownPct: sub.risk.maxDrawdownPct,
+  maxRiskPerTradePct: sub.risk.maxRiskPerTradePct,
+  symbolFilter: sub.risk.symbolFilter?.length ? sub.risk.symbolFilter : undefined,
+  // Risk tracking restarts every time copying (re)starts, so a resumed subscription is not
+  // immediately stopped out again by the same loss.
+  startTime: new Date(),
+});
+
+function validateRisk(risk, strategy) {
+  const { min, max } = strategy.recommendedMultiplier;
+  if (risk.multiplier < min || risk.multiplier > max) {
+    throw new AppError(
+      422,
+      'multiplier_out_of_range',
+      `Choose a size between ${min} and ${max} for this strategy.`,
+    );
+  }
+  const bad = (risk.symbolFilter ?? []).filter((s) => !strategy.markets.includes(s));
+  if (bad.length)
+    throw new AppError(
+      422,
+      'bad_symbol_filter',
+      `This strategy does not trade: ${bad.join(', ')}.`,
+    );
+}
+
+async function loadOwned(userId, id) {
+  const sub = await Subscription.findOne({ _id: id, user: userId });
+  if (!sub) throw new AppError(404, 'not_found', 'Subscription not found.');
+  return sub;
+}
+
+/** Create a subscription awaiting payment. Nothing is copied until it is activated. */
+export async function createSubscription(
+  user,
+  { strategyId, tradingAccountId, plan, risk = {} },
+  req,
+) {
+  const [strategy, account] = await Promise.all([
+    Strategy.findOne({ _id: strategyId, status: 'live', visibility: 'public' }),
+    TradingAccount.findOne({
+      _id: tradingAccountId,
+      user: user._id,
+      deletedAt: { $exists: false },
+    }),
+  ]);
+  if (!strategy) throw new AppError(404, 'not_found', 'Strategy not found.');
+  if (!account) throw new AppError(404, 'not_found', 'Account not found.');
+  if (account.connectionState !== 'connected')
+    throw new AppError(409, 'account_not_connected', 'Connect your broker account first.');
+  if (account.accountType === 'netting')
+    throw new AppError(409, 'netting_account', userFacing('netting_account').message);
+  if (!strategy.plans.some((p) => p.interval === plan))
+    throw new AppError(422, 'bad_plan', 'That plan is not available for this strategy.');
+  if (account.currency === 'USD' && account.balance < strategy.minAccountBalanceUsdCents) {
+    throw new AppError(
+      422,
+      'balance_too_low',
+      `This strategy needs at least $${strategy.minAccountBalanceUsdCents / 100} in your broker account.`,
+    );
+  }
+  if (strategy.maxSubscribers && strategy.copiers >= strategy.maxSubscribers) {
+    throw new AppError(
+      409,
+      'strategy_full',
+      'This strategy is not accepting new subscribers right now.',
+    );
+  }
+
+  const merged = { multiplier: strategy.recommendedMultiplier.default, ...risk };
+  validateRisk(merged, strategy);
+
+  let sub;
+  try {
+    sub = await Subscription.create({
+      user: user._id,
+      strategy: strategy._id,
+      tradingAccount: account._id,
+      plan,
+      risk: merged,
+    });
+  } catch (err) {
+    if (err.code === 11000)
+      throw new AppError(
+        409,
+        'already_subscribed',
+        'You already follow this strategy on that account.',
+      );
+    throw err;
+  }
+  await audit(req, {
+    actor: user._id,
+    action: 'subscription.created',
+    target: { kind: 'subscription', id: sub._id },
+    after: { status: sub.status, plan },
+  });
+  return sub;
+}
+
+/**
+ * Start (or restart) copying. Creates the CopyFactory subscription with the user's risk settings.
+ * Called after payment succeeds (Phase 4), when a paused subscription is resumed, and by the dev
+ * activation route in non-production environments.
+ */
+export async function activateSubscription(id, { actor, req } = {}) {
+  const sub = await Subscription.findById(id);
+  if (!sub) throw new AppError(404, 'not_found', 'Subscription not found.');
+  const [strategy, account] = await Promise.all([
+    Strategy.findById(sub.strategy),
+    TradingAccount.findById(sub.tradingAccount),
+  ]);
+  if (!strategy?.copyFactoryStrategyId)
+    throw new AppError(409, 'strategy_unavailable', 'This strategy is not ready yet.');
+  if (!account || account.deletedAt)
+    throw new AppError(409, 'account_gone', 'The broker account is no longer linked.');
+
+  const fresh = sub.status === 'pending_payment';
+  const now = new Date();
+  if (fresh) sub.startedAt = now;
+  try {
+    await ensureDeployed(account);
+    await getMetaApi().subscribe({
+      subscriberAccountId: account.metaApiAccountId,
+      strategyId: strategy.copyFactoryStrategyId,
+      name: `nouveau-${account._id}`,
+      settings: gatewaySettings(sub),
+    });
+  } catch (err) {
+    throw new AppError(502, err.code ?? 'unknown', userFacing(err.code).message, {
+      fix: userFacing(err.code).fix,
+    });
+  }
+
+  await transition(sub, 'active', {
+    actor,
+    req,
+    extra: {
+      'copyFactory.synced': true,
+      'copyFactory.syncedAt': now,
+      ...(fresh
+        ? {
+            currentPeriodStart: now,
+            currentPeriodEnd: new Date(now.getTime() + PERIOD_DAYS[sub.plan] * DAY),
+          }
+        : {}),
+    },
+  });
+  await Promise.all([
+    fresh ? Strategy.updateOne({ _id: strategy._id }, { $inc: { copiers: 1 } }) : null,
+    TradingAccount.updateOne({ _id: account._id }, { lastActivityAt: now }),
+  ]);
+  await notify(sub.user, {
+    type: 'subscription.activated',
+    title: `${strategy.name} is now copying to your account`,
+    body: 'Trades from this strategy will appear on your broker account. You can pause at any time.',
+    data: { subscriptionId: String(sub._id) },
+  });
+  return sub;
+}
+
+/** Stop copying but keep the subscription. `reason` is one of PAUSE_REASONS. */
+export async function pauseSubscription(id, reason, { actor, req } = {}) {
+  const sub = await Subscription.findById(id);
+  if (!sub) throw new AppError(404, 'not_found', 'Subscription not found.');
+  const [strategy, account] = await Promise.all([
+    Strategy.findById(sub.strategy),
+    TradingAccount.findById(sub.tradingAccount),
+  ]);
+  await stopCopying(sub, strategy, account);
+  await transition(sub, 'paused', { reason, actor, req, extra: { 'copyFactory.synced': false } });
+  return sub;
+}
+
+export async function resumeSubscription(user, id, req) {
+  const sub = await loadOwned(user._id, id);
+  if (sub.status !== 'paused')
+    throw new AppError(409, 'not_paused', 'This subscription is not paused.');
+  if (!USER_RESUMABLE.includes(sub.pauseReason)) {
+    throw new AppError(
+      409,
+      'cannot_resume',
+      'This subscription was paused by Nouveau and will restart on its own once the cause is cleared.',
+    );
+  }
+  return activateSubscription(sub._id, { actor: user._id, req });
+}
+
+export async function cancelSubscription(id, { actor, reason, req } = {}) {
+  const sub = await Subscription.findById(id);
+  if (!sub) throw new AppError(404, 'not_found', 'Subscription not found.');
+  if (!TRANSITIONS[sub.status].includes('cancelled')) return sub; // already finished
+  const wasCopying = ['active', 'past_due', 'paused'].includes(sub.status) && sub.startedAt;
+  if (wasCopying) {
+    const [strategy, account] = await Promise.all([
+      Strategy.findById(sub.strategy),
+      TradingAccount.findById(sub.tradingAccount),
+    ]);
+    await stopCopying(sub, strategy, account);
+    await Strategy.updateOne({ _id: strategy._id, copiers: { $gt: 0 } }, { $inc: { copiers: -1 } });
+  }
+  await transition(sub, 'cancelled', {
+    actor,
+    req,
+    reason,
+    extra: { cancelledAt: new Date(), autoRenew: false, 'copyFactory.synced': false },
+  });
+  return sub;
+}
+
+/** Remove the strategy from the account's CopyFactory subscriptions, per the strategy's policy. */
+async function stopCopying(sub, strategy, account) {
+  if (!sub.copyFactory?.synced || !account?.metaApiAccountId || !strategy?.copyFactoryStrategyId)
+    return;
+  try {
+    await getMetaApi().unsubscribe({
+      subscriberAccountId: account.metaApiAccountId,
+      strategyId: strategy.copyFactoryStrategyId,
+      closePositions: strategy.onPause === 'close_positions',
+    });
+  } catch (err) {
+    // The account may already be gone remotely; the local state change must still go through.
+    if (err.code !== 'not_found')
+      throw new AppError(502, err.code ?? 'unknown', userFacing(err.code).message);
+  }
+}
+
+export async function updateRisk(user, id, risk, req) {
+  const sub = await loadOwned(user._id, id);
+  if (!LIVE_STATUSES.includes(sub.status))
+    throw new AppError(409, 'not_editable', 'This subscription has ended.');
+  const strategy = await Strategy.findById(sub.strategy);
+  const merged = { ...sub.risk.toObject(), ...risk };
+  validateRisk(merged, strategy);
+  const before = sub.risk.toObject();
+  sub.risk = merged;
+  await sub.save();
+  if (sub.status === 'active') {
+    const account = await TradingAccount.findById(sub.tradingAccount);
+    await getMetaApi()
+      .subscribe({
+        subscriberAccountId: account.metaApiAccountId,
+        strategyId: strategy.copyFactoryStrategyId,
+        name: `nouveau-${account._id}`,
+        settings: gatewaySettings(sub),
+      })
+      .catch((err) => {
+        throw new AppError(502, err.code ?? 'unknown', userFacing(err.code).message);
+      });
+  }
+  await audit(req, {
+    actor: user._id,
+    action: 'subscription.risk_updated',
+    target: { kind: 'subscription', id: sub._id },
+    before,
+    after: merged,
+  });
+  emitToUser(sub.user, 'subscription:updated', publicSubscription(sub));
+  return sub;
+}
+
+export const pauseOwned = async (user, id, req) => {
+  const sub = await loadOwned(user._id, id);
+  if (!['active', 'past_due'].includes(sub.status))
+    throw new AppError(409, 'not_active', 'This subscription is not active.');
+  return pauseSubscription(sub._id, 'user', { actor: user._id, req });
+};
+export const cancelOwned = async (user, id, req) =>
+  cancelSubscription((await loadOwned(user._id, id))._id, { actor: user._id, req });

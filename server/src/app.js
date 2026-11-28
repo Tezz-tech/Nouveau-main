@@ -9,6 +9,9 @@ import { logger } from './lib/logger.js';
 import healthRouter from './routes/health.js';
 import { authRouter } from './routes/auth.js';
 import { adminRouter } from './routes/admin.js';
+import { accountsRouter } from './routes/accounts.js';
+import { subscriptionsRouter } from './routes/subscriptions.js';
+import { strategiesRouter, notificationsRouter } from './routes/catalog.js';
 import { createLimiters, sanitizeInput } from './middleware/security.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
 
@@ -37,6 +40,10 @@ export function createApp(opts = {}) {
 
   app.use('/api', limiters.global, healthRouter);
   app.use('/api/auth', authRouter(limiters));
+  app.use('/api/strategies', strategiesRouter());
+  app.use('/api/accounts', accountsRouter(limiters));
+  app.use('/api/subscriptions', subscriptionsRouter());
+  app.use('/api/notifications', notificationsRouter());
   app.use('/api/admin', adminRouter());
 
   app.use(notFoundHandler);

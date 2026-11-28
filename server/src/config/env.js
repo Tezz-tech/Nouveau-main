@@ -35,6 +35,29 @@ const schema = z.object({
   MAIL_FROM: z.string().default('Nouveau <no-reply@nouveau.local>'),
   SMTP_URL: z.string().optional(),
 
+  // MetaApi (live mode only; mock mode needs none of these)
+  METAAPI_TOKEN: z.string().optional(),
+  METAAPI_REGION: z.string().optional(), // e.g. london, new-york, singapore
+  METAAPI_RELIABILITY: z.enum(['regular', 'high']).default('regular'),
+  METAAPI_COST_PER_ACCOUNT_USD: z.coerce.number().min(0).default(0), // for the admin cost estimate
+  // Account linking and monitoring
+  LINK_TIMEOUT_SECONDS: z.coerce.number().int().default(120),
+  MAX_ACCOUNTS_PER_USER: z.coerce.number().int().default(5),
+  ACCOUNT_DISCONNECT_GRACE_MINUTES: z.coerce.number().int().default(60),
+  IDLE_UNDEPLOY_DAYS: z.coerce.number().int().default(7),
+  // Background work. `inline` runs jobs in-process (no Redis needed); `bullmq` uses Redis.
+  QUEUE_MODE: z.enum(['inline', 'bullmq']).optional(),
+  SCHEDULER_ENABLED: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
+  // Mock MetaApi behaviour
+  MOCK_SPEED: z.coerce.number().min(0).default(1), // 0 = instant (tests); 1 = realistic delays
+  MOCK_CHAOS: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'), // random disconnections and stop-outs in dev
+
   // Seeding
   SEED_ADMIN_EMAIL: z.string().email().optional(),
   SEED_ADMIN_PASSWORD: z.string().min(10).optional(),
@@ -54,6 +77,11 @@ export function loadEnv(source = process.env) {
       'Invalid environment configuration:\n  JWT_ACCESS_SECRET and ENCRYPTION_KEYS are required in production',
     );
   }
+  if (env.METAAPI_MODE === 'live' && !env.METAAPI_TOKEN) {
+    throw new Error(
+      'Invalid environment configuration:\n  METAAPI_TOKEN is required when METAAPI_MODE=live',
+    );
+  }
   if (prod && env.MAIL_MODE === 'smtp' && !env.SMTP_URL) {
     throw new Error(
       'Invalid environment configuration:\n  SMTP_URL is required when MAIL_MODE=smtp',
@@ -65,6 +93,8 @@ export function loadEnv(source = process.env) {
     ENCRYPTION_KEYS: env.ENCRYPTION_KEYS ?? DEV_ENC_KEYS,
     clientOrigins: env.CLIENT_ORIGINS.split(',').map((s) => s.trim()),
     clientUrl: env.CLIENT_ORIGINS.split(',')[0].trim(),
+    queueMode: env.QUEUE_MODE ?? (prod ? 'bullmq' : 'inline'),
+    schedulerEnabled: env.SCHEDULER_ENABLED ?? env.NODE_ENV !== 'test',
   });
 }
 

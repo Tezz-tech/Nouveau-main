@@ -9,7 +9,8 @@
     "./fees": "./fees.js",
     "./auth": "./auth.js",
     "./stats": "./stats.js",
-    "./seed": "./seed.js"
+    "./seed": "./seed.js",
+    "./trading": "./trading.js"
   },
   "scripts": {
     "test": "vitest run --passWithNoTests"
