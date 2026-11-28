@@ -20,7 +20,7 @@ export function formatMoney(
     minimumFractionDigits: compact ? 0 : digits,
     maximumFractionDigits: compact ? 1 : digits,
   }).format(abs);
-  return `${sign}${SYMBOL[currency] ?? ''}${body}`;
+  return `${sign}${SYMBOL[currency] ?? (currency ? currency + ' ' : '')}${body}`;
 }
 
 /** @param {number} pct e.g. 4.2 for 4.2% */

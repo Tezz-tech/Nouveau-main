@@ -73,4 +73,34 @@ Nouveau is an npm-workspaces monorepo.
   pages), PWA install, a 3D hero, and the super-admin editor for the legal pages (Phase 7; they
   already render from Markdown).
 
+## Phase 3: MetaApi integration
+
+Details, the verified-versus-unverified table and the mock triggers are in `docs/METAAPI.md`.
+
+- **Gateway:** one interface (`provisionSubscriberAccount`, `subscribe`, `getSubscriberTrades`, ...)
+  with `mock` and `live` implementations, wrapped in a limiter, retry with backoff and a circuit
+  breaker. Errors are normalised (`MetaApiError` with a code), each with a user-facing message and a
+  fix.
+- **Models:** `TradingAccount`, `MasterAccount`, `Strategy`, `Subscription`, `CopiedTrade`,
+  `EquitySnapshot`, `Notification`. Money is integer minor units with a currency. A trading account
+  has an `isLinked` flag because MongoDB partial indexes cannot test for a missing field.
+- **Linking:** the HTTP request creates the MetaApi account (the only place the password exists),
+  then a job deploys, waits, verifies (investor password, netting, trading allowed), saves, and
+  pushes progress over Socket.io after each step. State is persisted on the account, so the UI is
+  correct after a reload.
+- **Subscriptions:** every status change goes through one `transition()` that validates it against a
+  table, audits it with before and after, and pushes it to the user. Pausing follows the strategy's
+  `onPause` policy (`leave_open` by default) and always passes the close mode to CopyFactory, whose
+  own default is to close everything.
+- **Sync:** trades are upserted by (account, position id), so repeats and overlapping windows are
+  harmless; the balance refreshes when trades close; one failing account never stops the others.
+- **Monitoring:** a dropped connection notifies once, pauses copying after the grace period and
+  resumes by itself on reconnect. A stop-out pauses with `risk_limit`; resuming restarts risk
+  tracking, so the same loss does not trigger it again.
+- **Queue:** `inline` (in-process, no Redis) or `bullmq`. Job payloads never carry secrets.
+- **Realtime:** `/user` (per-user rooms) and `/admin` (2FA-verified admins), authenticated with the
+  access token and the same database checks as HTTP. Redis adapter in production.
+- **Not built yet:** payments (the `dev-activate` route is a stand-in), the fee engine, the
+  designed user app, the admin UI, bots and predictions.
+
 Data model for later phases is documented here as it is built.

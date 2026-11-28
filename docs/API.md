@@ -50,3 +50,63 @@ verified with a TOTP code (otherwise `403 two_factor_required`).
 | ------ | ------------------- | ----------- | ------------------- |
 | GET    | `/admin/ping`       | admin+      | RBAC smoke endpoint |
 | GET    | `/admin/super-ping` | super_admin | RBAC smoke endpoint |
+
+### MetaApi and strategy management
+
+| Method   | Path                                 | Notes                                                                                                     |
+| -------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| GET      | `/admin/metaapi/stats`               | Deployed MetaApi accounts, estimated monthly cost, idle candidates                                        |
+| GET/POST | `/admin/master-accounts`             | Provision a master (PROVIDER) account. The password is not stored                                         |
+| GET/POST | `/admin/strategies`                  | List all, or create a strategy bound to a master and to a CopyFactory strategy                            |
+| PATCH    | `/admin/strategies/:id`              | Edit (renaming updates CopyFactory). The slug is immutable                                                |
+| POST     | `/admin/strategies/:id/status`       | `draft`, `live`, `paused`, `retired`. Pausing or retiring pauses every active subscriber (reason `admin`) |
+| POST     | `/admin/strategies/:id/recalc-stats` | Recompute stats from the master's history now                                                             |
+
+## Strategies (public) `/api/strategies`
+
+| Method | Path     | Notes                                                                                      |
+| ------ | -------- | ------------------------------------------------------------------------------------------ |
+| GET    | `/`      | Live strategies with cached stats. Never exposes the master account, CopyFactory id or bot |
+| GET    | `/:slug` | One strategy (live or paused)                                                              |
+
+## Accounts `/api/accounts` (signed in)
+
+| Method | Path             | Notes                                                                                                                                                                                                                                     |
+| ------ | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/`              | The user's linked accounts                                                                                                                                                                                                                |
+| POST   | `/`              | Link an account: `platform, server, login, password, strategySlug?`. Needs a verified email. Returns **202** `{account, jobId}`; progress arrives over the socket. The password is used once and never stored. Errors carry `details.fix` |
+| GET    | `/:id`           | One account (`lastError` includes a `fix`)                                                                                                                                                                                                |
+| POST   | `/:id/reconnect` | Re-enter the password after a failure or disconnect                                                                                                                                                                                       |
+| DELETE | `/:id`           | Disconnect: cancels subscriptions, removes the MetaApi account, soft-deletes the record                                                                                                                                                   |
+| GET    | `/:id/trades`    | Copied trades, newest first. `limit` (1-100), `before` (date)                                                                                                                                                                             |
+| GET    | `/:id/equity`    | Balance and equity points. `range`: `7d` (hourly), `30d`, `90d`, `all` (daily)                                                                                                                                                            |
+
+## Subscriptions `/api/subscriptions` (signed in)
+
+| Method | Path                | Notes                                                                                                                                        |
+| ------ | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/`                 | The user's subscriptions                                                                                                                     |
+| POST   | `/`                 | `strategyId, tradingAccountId, plan, risk?`. Created as `pending_payment`; nothing is copied yet                                             |
+| PATCH  | `/:id/risk`         | `multiplier, maxDrawdownPct, maxRiskPerTradePct, symbolFilter`. Pushed to CopyFactory while active                                           |
+| POST   | `/:id/pause`        | Pauses copying (`pauseReason: user`)                                                                                                         |
+| POST   | `/:id/resume`       | Only for pauses the user or a stop-out caused; others restart by themselves                                                                  |
+| POST   | `/:id/cancel`       |                                                                                                                                              |
+| POST   | `/:id/dev-activate` | **Temporary.** Starts copying without payment. Exists only outside production while payments are mocked; replaced by real payment in Phase 4 |
+
+## Notifications `/api/notifications` (signed in)
+
+`GET /` (latest 50 and the unread count), `POST /read-all`, `POST /:id/read`.
+
+## Realtime (Socket.io)
+
+Connect to the `/user` namespace with `auth: { token: <access token> }`. Each socket joins its own
+room. The `/admin` namespace needs an admin with a 2FA-verified session.
+
+| Event                           | Payload                                                                                                                              |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `account:link`                  | `{accountId, step, status, message?, code?, fix?, balanceWarning?}`. Steps: `deploying`, `connecting`, `verifying`, `saving`, `done` |
+| `account:updated`               | The account (connection state changes)                                                                                               |
+| `trade:opened` / `trade:closed` | A copied trade (money in minor units)                                                                                                |
+| `equity:update`                 | `{accountId, balance, equity, currency, at}`                                                                                         |
+| `subscription:updated`          | The subscription                                                                                                                     |
+| `notification:new`              | `{id, type, title, body, data, createdAt}`                                                                                           |

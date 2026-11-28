@@ -164,6 +164,11 @@ export async function syncAccountTrades(account, { now = new Date() } = {}) {
     { _id: account._id },
     { lastTradeSyncAt: now, ...(opened || closed ? { lastActivityAt: now } : {}) },
   );
+  // Realised P&L changes the balance: refresh it now so the user sees it live, not at the next hourly snapshot.
+  if (closed)
+    await snapshotAccountEquity(account, { now }).catch((err) =>
+      logger.warn({ err: err.message }, 'Balance refresh failed'),
+    );
   return { opened, closed };
 }
 

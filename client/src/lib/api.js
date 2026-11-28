@@ -1,0 +1,81 @@
+/**
+ * API client. The access token lives only in memory (never localStorage); the refresh token is an
+ * httpOnly cookie the browser sends by itself. Refreshes are single-flight: the server treats a
+ * second use of the same refresh token as theft and ends the session, so concurrent 401s must
+ * share one refresh call.
+ */
+let accessToken = null;
+let refreshing = null;
+const listeners = new Set();
+
+export const getAccessToken = () => accessToken;
+export const setAccessToken = (t) => {
+  accessToken = t;
+  listeners.forEach((fn) => fn(t));
+};
+/** Subscribe to token changes (the socket reconnects with a fresh token). */
+export const onTokenChange = (fn) => {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+};
+
+export class ApiError extends Error {
+  constructor(status, body) {
+    super(body?.error?.message ?? `Request failed (${status})`);
+    this.status = status;
+    this.code = body?.error?.code;
+    this.details = body?.error?.details;
+  }
+}
+
+async function raw(method, path, body, token) {
+  const res = await fetch(`/api${path}`, {
+    method,
+    credentials: 'include',
+    headers: {
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, data);
+  return data;
+}
+
+/** Exchange the refresh cookie for a new access token. Returns the user, or null if signed out. */
+export function refreshSession() {
+  refreshing ??= raw('POST', '/auth/refresh')
+    .then((d) => {
+      setAccessToken(d.accessToken);
+      return d.user;
+    })
+    .catch(() => {
+      setAccessToken(null);
+      return null;
+    })
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+export async function api(method, path, body) {
+  try {
+    return await raw(method, path, body, accessToken);
+  } catch (err) {
+    if (
+      err.status === 401 &&
+      ['invalid_token', 'unauthenticated'].includes(err.code) &&
+      path !== '/auth/refresh'
+    ) {
+      if (await refreshSession()) return raw(method, path, body, accessToken);
+    }
+    throw err;
+  }
+}
+
+export const get = (p) => api('GET', p);
+export const post = (p, b) => api('POST', p, b);
+export const patch = (p, b) => api('PATCH', p, b);
+export const del = (p) => api('DELETE', p);

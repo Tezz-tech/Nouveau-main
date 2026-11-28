@@ -26,7 +26,11 @@ export function publicAccount(a) {
     connectionState: a.connectionState,
     deployed: a.deployed,
     lastError: a.lastError?.code
-      ? { code: a.lastError.code, message: a.lastError.message }
+      ? {
+          code: a.lastError.code,
+          message: a.lastError.message,
+          fix: userFacing(a.lastError.code).fix,
+        }
       : undefined,
     link: a.link ? { step: a.link.step, status: a.link.status } : undefined,
     balance: a.balance,

@@ -1,3 +1,4 @@
+import { Navigate } from 'react-router-dom';
 import PublicLayout from './components/layout/PublicLayout.jsx';
 import Landing from './pages/Landing.jsx';
 
@@ -8,6 +9,7 @@ const lazyRoute = (load, pick = (m) => m.default) => ({
 
 const info = () => import('./pages/info.jsx');
 const legal = () => import('./pages/Legal.jsx');
+const auth = () => import('./pages/auth/Auth.jsx');
 
 /** Shared by the browser entry and the build-time prerenderer. */
 export const routes = [
@@ -26,9 +28,19 @@ export const routes = [
       { path: 'terms', ...lazyRoute(legal, (m) => m.Terms) },
       { path: 'privacy', ...lazyRoute(legal, (m) => m.Privacy) },
       { path: 'refunds', ...lazyRoute(legal, (m) => m.Refunds) },
-      { path: 'login', ...lazyRoute(() => import('./pages/AccountSoon.jsx')) },
-      { path: 'signup', ...lazyRoute(() => import('./pages/AccountSoon.jsx')) },
+      { path: 'login', ...lazyRoute(auth, (m) => m.Login) },
+      { path: 'signup', ...lazyRoute(auth, (m) => m.Signup) },
       { path: '*', ...lazyRoute(() => import('./pages/NotFound.jsx')) },
+    ],
+  },
+  // Signed-in area (functional slice for now; the designed, mode-aware app arrives in Phase 6).
+  {
+    path: '/app',
+    ...lazyRoute(() => import('./pages/app/AppLayout.jsx')),
+    children: [
+      { index: true, element: <Navigate to="accounts" replace /> },
+      { path: 'accounts', ...lazyRoute(() => import('./pages/app/Accounts.jsx')) },
+      { path: 'accounts/:id', ...lazyRoute(() => import('./pages/app/AccountDetail.jsx')) },
     ],
   },
   // Token / type / component review page. Outside the public shell on purpose.

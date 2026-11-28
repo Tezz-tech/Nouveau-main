@@ -53,6 +53,7 @@ const schema = z.object({
     .transform((v) => (v === undefined ? undefined : v === 'true')),
   // Mock MetaApi behaviour
   MOCK_SPEED: z.coerce.number().min(0).default(1), // 0 = instant (tests); 1 = realistic delays
+  MOCK_TICK_MS: z.coerce.number().int().min(100).default(15_000), // simulation step (dev); trades sync a bit slower
   MOCK_CHAOS: z
     .enum(['true', 'false'])
     .default('false')

@@ -58,6 +58,9 @@ describe('copied trade sync', () => {
     expect([t.profit, t.commission, t.net].every(Number.isInteger)).toBe(true);
     expect(ctx.eventsFor(s.id, 'trade:opened')).toHaveLength(1);
     expect(ctx.eventsFor(s.id, 'trade:closed')[0]).toMatchObject({ symbol: 'XAUUSD', net: 9_930 });
+    // Closing a trade refreshes the balance straight away, not at the next hourly snapshot.
+    expect((await TradingAccount.findById(account._id)).balance).toBe(1_009_930);
+    expect(ctx.eventsFor(s.id, 'equity:update').at(-1)).toMatchObject({ balance: 1_009_930 });
   });
 
   it('is idempotent: syncing again, or with overlapping windows, creates no duplicates or events', async () => {

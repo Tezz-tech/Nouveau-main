@@ -66,10 +66,10 @@ export async function startBackgroundWork() {
   const every = new Map(SCHEDULE);
   if (gw.raw?.kind === 'mock') {
     await bootstrapMock();
-    gw.raw.start(15_000);
+    gw.raw.start(env.MOCK_TICK_MS);
     // Make the demo feel alive: sync far more often than production would.
-    every.set('sync-trades', 20_000);
-    every.set('monitor-accounts', 30_000);
+    every.set('sync-trades', Math.round(env.MOCK_TICK_MS * 1.5));
+    every.set('monitor-accounts', env.MOCK_TICK_MS * 2);
   }
   for (const [name, ms] of every) await queue.schedule(name, ms);
   logger.info({ queue: queue.kind }, 'Background jobs scheduled');
