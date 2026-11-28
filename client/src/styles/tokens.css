@@ -1,0 +1,65 @@
+/*
+ * Nouveau design tokens. Colours are stored as space-separated RGB channels so Tailwind
+ * can apply opacity (`bg-gold-500/20`). Gold is sampled from the logo (scripts/sample-brand.mjs).
+ *
+ * Dark is the default. In the light theme the navy-* and ink-* scales are remapped
+ * (navy-950 becomes ivory, ink-100 becomes navy) so components never branch on theme.
+ * Gold is used sparingly: primary CTAs, key numbers, active states, thin accent lines.
+ */
+:root {
+  --navy-950: 5 11 26;
+  --navy-900: 10 21 48;
+  --navy-800: 15 30 68;
+  --navy-700: 26 44 94;
+  --navy-500: 46 74 140;
+
+  --gold-700: 110 85 42;
+  --gold-600: 156 120 59;
+  --gold-500: 200 154 76; /* sampled: #c89a4c */
+  --gold-400: 212 176 115;
+  --gold-300: 225 199 157;
+  --gold-200: 239 225 201;
+
+  --ink-100: 238 241 248;
+  --ink-400: 154 166 194;
+
+  /* Desaturated so they never fight the gold. Always pair with an arrow or sign. */
+  --profit: 47 191 143;
+  --loss: 229 96 107;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-base: 250ms;
+  --dur-slow: 400ms;
+
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --navy-950: 251 248 241; /* ivory page */
+  --navy-900: 255 255 255; /* cards */
+  --navy-800: 244 240 230; /* raised, inputs */
+  --navy-700: 221 214 197; /* borders */
+  --navy-500: 142 135 115; /* muted UI */
+
+  /* Gold text must hit AA on ivory, so the lighter steps darken in light mode. */
+  --gold-500: 138 104 44;
+  --gold-400: 122 92 38;
+  --gold-300: 200 154 76;
+
+  --ink-100: 10 21 48;
+  --ink-400: 84 94 122;
+
+  --profit: 19 128 93;
+  --loss: 190 52 66;
+
+  color-scheme: light;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 1ms;
+    --dur-base: 1ms;
+    --dur-slow: 1ms;
+  }
+}
