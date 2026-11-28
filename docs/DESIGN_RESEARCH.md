@@ -55,14 +55,19 @@ account" schemes, so every screen has to answer "is this real, and is my money s
 - **Accessibility is tested, not asserted:** `client/src/styles/contrast.test.js` checks every
   text/surface pair for AA (4.5:1) in dark and light themes. It caught one failing pair (light
   profit green on raised surfaces, 4.32:1), which was darkened.
-- **Type:** Fraunces (display serif) and Inter (UI), both self-hosted variable fonts.
+- **Type:** Source Serif 4, a sober serif, for headlines only, self-hosted with
+  `font-display: optional`. Interface text uses each device's own system font: zero bytes, and native
+  on Android, iOS and Windows. Fraunces and Inter were tried and dropped: web fonts with
+  `font-display: swap` cost about 15 Lighthouse points on a throttled phone.
 - **Icons:** one hand-set icon family (24px grid, 1.5px stroke, round joins) in
   `components/ui/icons.jsx`. Extend it rather than mixing libraries.
 - **Charts:** lightweight-charts for equity and price-style charts, simple SVG sparklines for cards.
 
-## Open questions for review
+## Decisions from review
 
-- Is the editorial serif (Fraunces) the right voice, or do you want something more austere?
-- Should light theme be offered to users in v1, or only dark with light kept for later?
-- Illustration style for the trader / non-trader choice cards and empty states: line illustrations in
-  navy and gold, or photography of real people? (Photography needs licensed assets.)
+- **Type:** more austere than first proposed. Resolved as above.
+- **Theme:** both. Dark is the default; light is a user toggle, remembered in the browser and
+  applied before first paint so there is no flash.
+- **Illustrations:** line illustrations in navy and gold, drawn in code
+  (`components/illustrations`). No photography, so no licensing.
+- **Everything else** (page structure, copy, motion) was left to judgement.

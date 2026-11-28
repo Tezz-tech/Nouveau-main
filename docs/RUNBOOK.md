@@ -10,6 +10,9 @@
 ## Checks
 
 - `npm test`, `npm run lint`, `npm run format:check`, `npm run check:phrases`
+- Performance: `npm run build -w client`, then `npm run preview -w client -- --port 4173`, then
+  `npx lighthouse http://localhost:4173/ --preset=perf --form-factor=mobile`. Lighthouse is noisy on
+  a busy machine, so judge by the median of five runs.
 
 ## Brand assets
 

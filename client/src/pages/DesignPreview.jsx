@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { useTheme } from '../store/theme.js';
 import Button from '../components/ui/Button.jsx';
 import PnlBadge from '../components/ui/PnlBadge.jsx';
 import StatusPill from '../components/ui/StatusPill.jsx';
@@ -9,7 +10,7 @@ import StatTile from '../components/ui/StatTile.jsx';
 import { Sun, Moon, Shield, Link, Pulse, Pause, Info, ArrowUp } from '../components/ui/icons.jsx';
 import { formatMoney, formatPct } from '../lib/format.js';
 import { contrastRatio, parseChannels, AA_TEXT } from '../lib/contrast.js';
-import logo from '../assets/brand/logo-mark.png';
+import logo from '../assets/brand/logo-mark-128.webp';
 
 /** Deterministic pseudo-random series so the preview looks the same on every load. */
 function series(seed, n, drift) {
@@ -150,11 +151,7 @@ function PredictionCard() {
 }
 
 export default function DesignPreview() {
-  const [theme, setTheme] = useState('dark');
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    return () => delete document.documentElement.dataset.theme;
-  }, [theme]);
+  const { theme, toggle } = useTheme();
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-24 sm:px-8">
@@ -169,7 +166,7 @@ export default function DesignPreview() {
         <Button
           variant="secondary"
           size="sm"
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          onClick={toggle}
           aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
         >
           {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
@@ -210,7 +207,7 @@ export default function DesignPreview() {
 
       <Section
         title="Type"
-        note="Fraunces for headlines, Inter for interface text, tabular figures for every number so columns align."
+        note="Source Serif 4 for headlines; interface text uses each device's own system font. Tabular figures for every number so columns align."
       >
         <div className="grid gap-8 md:grid-cols-2">
           <div className="space-y-3">

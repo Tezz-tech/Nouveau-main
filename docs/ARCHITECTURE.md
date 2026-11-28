@@ -25,7 +25,7 @@ Nouveau is an npm-workspaces monorepo.
 - Mongo and Redis connect on start. In development a missing service is logged and reported as
   `down` by `/api/health`; in production a missing Mongo is fatal.
 - Client: Tailwind with design tokens as CSS variables (`client/src/styles/tokens.css`), self-hosted
-  fonts (Fraunces for display, Inter for UI, tabular figures on by default).
+  fonts (Source Serif 4 for headlines, system font for UI).
 
 ## Phase 1: auth and users
 
@@ -47,5 +47,30 @@ Nouveau is an npm-workspaces monorepo.
 - **Audit:** `audit(req, {...})` records register, login (ok and failed), lockout, resets, 2FA changes,
   session revocation and refresh-token reuse. Sensitive keys are redacted.
 - **Not yet built:** email-change flow, account deletion, country allowlist.
+
+## Phase 2: marketing site and design system
+
+- **Shared data:** `packages/shared/stats.js` (return, drawdown, monthly returns, profit factor,
+  histogram; unit-tested) and `seed.js` (synthetic strategies built from generated trades, so every
+  statistic agrees with the others). Sample data ends on a fixed date so prerendered HTML and the
+  browser match. Every page that shows performance carries a "sample data" notice until real data
+  replaces it.
+- **Routes:** `client/src/routes.jsx` is shared by the browser entry and the build-time prerenderer.
+  Only the landing page is in the first bundle; every other route is code-split.
+- **Prerender and lazy hydration** (`client/scripts/prerender.mjs`, run by `npm run build -w client`):
+  the landing page is rendered to HTML at build time and the CSS is inlined.
+  `<link rel="expect" blocking="render">` holds the first render until the document is parsed, so
+  there is one layout pass instead of several. The app script loads on first interaction or after
+  10 s on `/`, and immediately on every other path, where the prerendered markup is hidden before
+  first paint. Links are plain anchors until hydration, so they work either way.
+- **Motion:** page entrance, logo reveal and the sparkline reveal are CSS animations on transform and
+  opacity only. Framer Motion lives in lazy chunks (scroll reveals, cross-fades) through
+  `MotionProvider`. GSAP is not used: Framer Motion covers the same scroll storytelling within the
+  bundle budget. Lenis smooth scroll loads after first paint and is skipped under reduced motion.
+- **Charts:** lightweight-charts v5 (`addSeries(AreaSeries, ...)`) in a lazy chunk, recoloured when
+  the theme changes. The heatmap and distribution are plain HTML and CSS.
+- **Not built here:** sign-up and sign-in screens (Phase 6; `/login` and `/signup` are holding
+  pages), PWA install, a 3D hero, and the super-admin editor for the legal pages (Phase 7; they
+  already render from Markdown).
 
 Data model for later phases is documented here as it is built.

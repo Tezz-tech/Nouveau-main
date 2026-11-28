@@ -1,6 +1,7 @@
 const TONES = {
   live: { dot: 'bg-profit', text: 'text-ink-100', pulse: true },
   pending: { dot: 'bg-gold-500', text: 'text-ink-100', pulse: true },
+  ok: { dot: 'bg-profit', text: 'text-ink-100', pulse: false },
   paused: { dot: 'bg-ink-400', text: 'text-ink-400', pulse: false },
   error: { dot: 'bg-loss', text: 'text-ink-100', pulse: false },
 };

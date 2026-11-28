@@ -28,8 +28,16 @@ export default {
         loss: c('loss'),
       },
       fontFamily: {
-        display: ['"Fraunces Variable"', 'Georgia', 'serif'],
-        sans: ['"Inter Variable"', 'system-ui', 'sans-serif'],
+        display: ['"Source Serif 4 Variable"', 'Georgia', '"Times New Roman"', 'serif'],
+        sans: [
+          'system-ui',
+          '-apple-system',
+          '"Segoe UI"',
+          'Roboto',
+          '"Helvetica Neue"',
+          'Arial',
+          'sans-serif',
+        ],
       },
       spacing: { 18: '4.5rem' }, // keeps to the 8px grid alongside Tailwind's 4px steps
       transitionTimingFunction: { out: 'var(--ease-out)' },

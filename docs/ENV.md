@@ -36,3 +36,13 @@ without real values.
 encrypts new data; any listed version can decrypt. Generate a key with:
 `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
 To rotate: add `2:<new key>`, deploy, re-encrypt old data, then retire key 1.
+
+## Client (`client/.env`, see `client/.env.example`)
+
+All are optional and build-time (Vite embeds them in the bundle, so never put secrets here).
+
+| Variable                | Notes                                                       |
+| ----------------------- | ----------------------------------------------------------- |
+| `VITE_REGULATOR_TEXT`   | Registration or regulator wording for the footer            |
+| `VITE_SUPPORT_EMAIL`    | Contact page email address                                  |
+| `VITE_SUPPORT_WHATSAPP` | Contact page WhatsApp number, digits only with country code |
