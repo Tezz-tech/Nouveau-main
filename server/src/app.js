@@ -1,14 +1,20 @@
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import { randomUUID } from 'node:crypto';
 import pinoHttp from 'pino-http';
 import { env } from './config/env.js';
 import { logger } from './lib/logger.js';
 import healthRouter from './routes/health.js';
+import { authRouter } from './routes/auth.js';
+import { adminRouter } from './routes/admin.js';
+import { createLimiters, sanitizeInput } from './middleware/security.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
 
-export function createApp() {
+/** @param {{rateLimits?: boolean}} [opts] rate limits default on, except under test */
+export function createApp(opts = {}) {
+  const limiters = createLimiters(opts.rateLimits ?? env.NODE_ENV !== 'test');
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -26,8 +32,12 @@ export function createApp() {
   app.use(helmet());
   app.use(cors({ origin: env.clientOrigins, credentials: true }));
   app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
+  app.use(sanitizeInput);
 
-  app.use('/api', healthRouter);
+  app.use('/api', limiters.global, healthRouter);
+  app.use('/api/auth', authRouter(limiters));
+  app.use('/api/admin', adminRouter());
 
   app.use(notFoundHandler);
   app.use(errorHandler);
