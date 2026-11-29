@@ -46,7 +46,7 @@ export function Login() {
         password: f.get('password'),
         ...(f.get('totp') ? { totp: f.get('totp') } : {}),
       });
-      navigate('/app/accounts');
+      navigate('/app');
     } catch (err) {
       if (err.code === 'two_factor_required') setNeedsCode(true);
       else setError(err.message);
@@ -133,8 +133,9 @@ export function Signup() {
         password: f.get('password'),
         country: f.get('country'),
         userType,
+        ...(params.get('ref') ? { referralCode: params.get('ref') } : {}),
       });
-      navigate('/app/accounts');
+      navigate('/app');
     } catch (err) {
       setError(err.details?.[0]?.message ?? err.message);
     } finally {

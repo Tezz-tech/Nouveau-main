@@ -22,6 +22,14 @@
 4. For admin routes: set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`, run `npm run seed -w server`,
    sign in, enable 2FA, then sign in again with a code.
 
+## Trying both experiences
+
+Sign up twice (the first screen asks "I trade myself" or "I want Nouveau to trade for me"). The
+non-trader gets Autopilot: a guided setup, a suggested strategy with what to expect in naira, plain
+words and tap-to-explain terms. The trader gets Pro: a short setup, comparison tables, analytics.
+Switch any time under Me, then Settings. Both need the demo seed (`npm run seed:demo -w server`)
+for strategies to appear.
+
 ## Performance fees
 
 - Before the first fee run, set real `fxToUsd` rates (Settings) for every account currency your

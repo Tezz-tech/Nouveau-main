@@ -100,7 +100,7 @@ Details, the verified-versus-unverified table and the mock triggers are in `docs
 - **Queue:** `inline` (in-process, no Redis) or `bullmq`. Job payloads never carry secrets.
 - **Realtime:** `/user` (per-user rooms) and `/admin` (2FA-verified admins), authenticated with the
   access token and the same database checks as HTTP. Redis adapter in production.
-- **Not built yet:** the designed user app, the admin UI, bots and predictions.
+- **Not built yet:** the admin UI, bots and predictions.
 
 ## Phase 4: payments and subscription billing
 
@@ -133,5 +133,27 @@ Rules, collection and the currency handling are in `docs/FEES.md`.
   retries, reminds and pauses. Every step is idempotent and repairs a half-finished earlier run.
 - **Collection** reuses the Phase 4 `Payment`, `PaymentMethod` and `chargeSaved`; billing's
   `fulfil` hands `performance_fee` payments to the fee service.
+
+## Phase 6: the user app in both modes
+
+- **One app, two experiences.** `useExperienceMode()` (backed by `GET /api/me`) decides Autopilot or
+  Pro; pages and components adapt to it instead of being duplicated. `<Term>` explains a word on
+  tap in Autopilot and is plain text in Pro. `experienceMode` is separate from the signup choice
+  (`userType`), so switching later never loses what the person first chose.
+- **Navigation.** Autopilot: Home, Strategies, Activity, Learn, Me. Pro: Dashboard, Strategies,
+  Analytics, Activity, Me. A bottom bar on phones, a top bar on larger screens.
+- **Setup wizard** (`/app/onboarding`) with different steps per mode, saved on the server so a
+  reload resumes. Everyone is sent there until they have answered the risk questions and accepted
+  the current risk disclosure. Linking an account and paying are the last steps and can be done
+  later.
+- **Shared logic** is in `packages/shared/experience.js` (risk scoring, strategy recommendation,
+  "what to expect" in the person's money, the Careful/Balanced/Bold presets, display conversion)
+  with unit tests, so the server and app give the same answers.
+- **Data for the home screens** comes from `services/me.js`, not from the client adding things up.
+- **Disclosures** are versioned on the user (`acceptances`). A new version in
+  `CURRENT_DISCLOSURES` forces re-acceptance before the next subscription.
+- **Mail preference:** `prefs.emailNotifications` stops account and trade email only. Billing,
+  fee, subscription and security email is always sent.
+- **Not built here:** KYC, the country allowlist and data export (Phase 8), predictions (Phase 7).
 
 Data model for later phases is documented here as it is built.

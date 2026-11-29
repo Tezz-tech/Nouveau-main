@@ -1,9 +1,11 @@
 import { PLAN_DAYS as PERIOD_DAYS } from '@nouveau/shared/payments';
+import { CURRENT_DISCLOSURES } from '@nouveau/shared/experience';
 import { AppError } from '../lib/errors.js';
 import { getMetaApi } from '../integrations/metaapi/index.js';
 import { userFacing } from '../integrations/metaapi/errors.js';
 import { Subscription, LIVE_STATUSES } from '../models/Subscription.js';
 import { Strategy } from '../models/Strategy.js';
+import { User } from '../models/User.js';
 import { TradingAccount } from '../models/TradingAccount.js';
 import { emitToUser } from '../realtime/index.js';
 import { audit } from './audit.js';
@@ -143,6 +145,14 @@ export async function createSubscription(
     );
   }
 
+  const { acceptances } = await User.findById(user._id).select('acceptances');
+  const accepted = acceptances?.find((a) => a.doc === 'risk');
+  if (accepted?.version !== CURRENT_DISCLOSURES.risk)
+    throw new AppError(
+      409,
+      'disclosure_required',
+      'Please read and accept the current risk disclosure before you subscribe.',
+    );
   // Loaded here because the fee service itself imports this file.
   if (await (await import('./fees.js')).hasOverdueFee(user._id))
     throw new AppError(

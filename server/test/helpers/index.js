@@ -3,6 +3,7 @@ import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, afterAll, beforeEach } from 'vitest';
 import { generateSync } from 'otplib';
+import { CURRENT_DISCLOSURES } from '@nouveau/shared/experience';
 import { createApp } from '../../src/app.js';
 import { outbox } from '../../src/lib/mailer.js';
 import { User } from '../../src/models/User.js';
@@ -70,6 +71,7 @@ export async function createUser({ role = 'user', ...rest } = {}) {
     role,
     userType: 'trader',
     experienceMode: 'pro',
+    acceptances: [{ doc: 'risk', version: CURRENT_DISCLOSURES.risk, at: new Date() }],
     ...rest,
   });
 }

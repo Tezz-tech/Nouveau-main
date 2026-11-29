@@ -12,7 +12,7 @@ const userSchema = new mongoose.Schema(
     role: { type: String, enum: ROLES, default: 'user', index: true },
     userType: { type: String, enum: USER_TYPES, required: true },
     experienceMode: { type: String, enum: EXPERIENCE_MODES, required: true },
-    status: { type: String, enum: ['active', 'suspended'], default: 'active' },
+    status: { type: String, enum: ['active', 'suspended', 'deleted'], default: 'active' },
 
     twoFactor: {
       enabled: { type: Boolean, default: false },
@@ -29,6 +29,32 @@ const userSchema = new mongoose.Schema(
     failedLogins: { type: Number, default: 0 },
     lockedUntil: Date,
     lastLoginAt: Date,
+
+    /** Where the person is in setting up, and what they told us. Amounts are minor units. */
+    onboarding: {
+      step: String,
+      goal: { type: String, enum: ['steady', 'faster', 'unsure'] },
+      amount: Number,
+      amountCurrency: { type: String, enum: ['NGN', 'USD'] },
+      experience: { type: String, enum: ['new', 'some', 'experienced'] },
+      markets: [String],
+      style: String,
+      riskScore: Number,
+      riskResult: { type: String, enum: ['low', 'medium', 'high'] },
+      riskAt: Date,
+      tourSeenAt: Date,
+      completedAt: Date,
+    },
+    /** Versioned documents the user has accepted. A new version needs a new acceptance. */
+    acceptances: {
+      type: [{ _id: false, doc: String, version: String, at: Date }],
+      default: [],
+    },
+    prefs: {
+      displayCurrency: { type: String, enum: ['NGN', 'USD'] }, // default by country
+      /** Off: only billing and security emails. In-app notifications are unaffected. */
+      emailNotifications: { type: Boolean, default: true },
+    },
 
     kycStatus: { type: String, enum: ['none', 'pending', 'verified', 'rejected'], default: 'none' },
     referralCode: { type: String, unique: true, sparse: true },

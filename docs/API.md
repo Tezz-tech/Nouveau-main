@@ -123,6 +123,30 @@ created as `pending_payment`; nothing is copied until a payment for it succeeds.
 reference. `401`: missing or bad signature. `400`: empty or malformed body. `500`: processing failed
 (the provider should retry).
 
+## Me `/api/me` (signed in)
+
+The signed-in person: profile, setup, and the data behind the home screens. Money in these
+responses is in the **display currency** (`?currency=NGN|USD`, default from the user's setting or
+country), converted with the admin-set rates; money that cannot be converted is left out and its
+currencies are listed in `unconverted`.
+
+| Method | Path            | Notes                                                                                                                                                                                                                    |
+| ------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/`             | Profile, mode, display currency, setup state and which disclosure version is accepted                                                                                                                                    |
+| PATCH  | `/`             | `name, phone, experienceMode, displayCurrency, emailNotifications`. Unknown fields are refused. A mode change is audited                                                                                                 |
+| GET    | `/onboarding`   | The user plus the risk questions                                                                                                                                                                                         |
+| PATCH  | `/onboarding`   | `step, goal, amount, amountCurrency, experience, markets, style, tourSeen, complete`. `complete` needs a risk result and an accepted disclosure (`409 onboarding_incomplete`)                                            |
+| POST   | `/risk-profile` | `{answers}`: all five questions, each 0 to 3. Stores the score and result (low, medium, high), not the answers                                                                                                           |
+| POST   | `/disclosures`  | `{doc: "risk", version}`. Only the current version is accepted (`409 disclosure_outdated`)                                                                                                                               |
+| GET    | `/summary`      | `range` (`7d`, `30d`, `90d`, `all`). Balance, equity, this month, floating P&L, active strategies, last trade, one equity line across accounts, and alerts (disconnected account, overdue payment, unpaid fee, stop-out) |
+| GET    | `/activity`     | Copied trades across accounts, newest first. `limit`, `before` (cursor from `next`). The first page also has a seven-day summary                                                                                         |
+| GET    | `/analytics`    | Per strategy, from closed trades: win rate, profit factor, average, best, worst, realised drawdown, Sharpe-style ratio (needs 10 trading days)                                                                           |
+| GET    | `/referrals`    | The user's code and who joined (first name and an initial only)                                                                                                                                                          |
+| POST   | `/delete`       | `{password, confirm: "DELETE"}`. Refused while a subscription runs (`409 subscriptions_active`) or a fee is due (`409 fees_due`). Removes personal details, disconnects accounts, ends all sessions                      |
+
+Creating a subscription now also needs the current risk disclosure accepted
+(`409 disclosure_required`).
+
 ## Performance fees `/api/fees` (signed in)
 
 Rules and collection are in `docs/FEES.md`.

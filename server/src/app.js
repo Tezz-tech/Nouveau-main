@@ -13,6 +13,7 @@ import { accountsRouter } from './routes/accounts.js';
 import { billingRouter } from './routes/billing.js';
 import { webhooksRouter } from './routes/webhooks.js';
 import { feesRouter } from './routes/fees.js';
+import { meRouter } from './routes/me.js';
 import { subscriptionsRouter } from './routes/subscriptions.js';
 import { strategiesRouter, notificationsRouter } from './routes/catalog.js';
 import { createLimiters, sanitizeInput } from './middleware/security.js';
@@ -50,6 +51,7 @@ export function createApp(opts = {}) {
   app.use('/api/subscriptions', subscriptionsRouter());
   app.use('/api/billing', billingRouter(limiters));
   app.use('/api/fees', feesRouter(limiters));
+  app.use('/api/me', meRouter(limiters));
   app.use('/api/notifications', notificationsRouter());
   app.use('/api/admin', adminRouter());
 

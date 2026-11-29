@@ -9,8 +9,6 @@ import StatusPill from '../../components/ui/StatusPill.jsx';
 import { LinkProgress } from '../../components/app/LinkAccount.jsx';
 import { formatMoney } from '../../lib/format.js';
 
-const field =
-  'mt-1 min-h-11 w-full rounded-md border border-navy-700 bg-navy-800 px-3 text-ink-100 focus:border-gold-500 focus:outline-none';
 const STATUS_TONE = {
   active: 'live',
   pending_payment: 'pending',
@@ -92,7 +90,6 @@ function Trades({ accountId, currency }) {
 }
 
 function Subscriptions({ account }) {
-  const navigate = useNavigate();
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: ['subs'] });
   const { data: strategies = [] } = useQuery({
@@ -108,11 +105,6 @@ function Subscriptions({ account }) {
   const act = useMutation({
     mutationFn: ({ id, action }) => post(`/subscriptions/${id}/${action}`),
     onSuccess: refresh,
-  });
-  const create = useMutation({
-    mutationFn: (b) => post('/subscriptions', b),
-    // Nothing is copied until it is paid for: go straight to checkout.
-    onSuccess: (d) => navigate(`/app/billing/checkout/${d.subscription.id}`),
   });
   const nameOf = (id) => strategies.find((s) => s.id === id)?.name ?? 'Strategy';
 
@@ -173,59 +165,12 @@ function Subscriptions({ account }) {
         </p>
       )}
 
-      <form
-        className="mt-5 grid gap-3 sm:grid-cols-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const f = new FormData(e.currentTarget);
-          create.mutate({
-            strategyId: f.get('strategy'),
-            tradingAccountId: account.id,
-            plan: f.get('plan'),
-            risk: { multiplier: Number(f.get('multiplier')) },
-          });
-        }}
+      <Link
+        to="/app/strategies"
+        className="mt-5 inline-flex min-h-11 items-center rounded-md bg-gold-fill px-6 text-sm font-medium text-on-gold"
       >
-        <label className="text-sm text-ink-400 sm:col-span-2">
-          Strategy
-          <select name="strategy" className={field} required>
-            {strategies.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} (risk {s.riskLevel}/5)
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm text-ink-400">
-          Plan
-          <select name="plan" className={field}>
-            <option value="monthly">Monthly</option>
-            <option value="quarterly">Quarterly</option>
-          </select>
-        </label>
-        <label className="text-sm text-ink-400">
-          Size
-          <input
-            name="multiplier"
-            type="number"
-            step="0.1"
-            min="0.1"
-            max="3"
-            defaultValue="1"
-            className={field}
-          />
-        </label>
-        {create.error && (
-          <p role="alert" className="text-sm text-loss sm:col-span-4">
-            {create.error.message} {create.error.details?.fix}
-          </p>
-        )}
-        <div className="sm:col-span-4">
-          <Button type="submit" loading={create.isPending}>
-            Subscribe
-          </Button>
-        </div>
-      </form>
+        Add a strategy
+      </Link>
     </section>
   );
 }

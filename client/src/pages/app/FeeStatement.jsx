@@ -8,6 +8,7 @@ import StatusPill from '../../components/ui/StatusPill.jsx';
 import CryptoPanel from '../../components/CryptoPanel.jsx';
 import { COIN_LABEL } from '../../lib/coins.js';
 import { formatMoney } from '../../lib/format.js';
+import { useExperienceMode } from '../../lib/me.js';
 
 const TONE = { due: 'pending', paid: 'ok', waived: 'paused', no_fee: 'paused' };
 const LABEL = { due: 'Due', paid: 'Paid', waived: 'Waived', no_fee: 'No fee' };
@@ -39,6 +40,7 @@ function Row({ label, value, strong, tone }) {
 export default function FeeStatement() {
   const { id } = useParams();
   const qc = useQueryClient();
+  const mode = useExperienceMode();
   const [coin, setCoin] = useState('');
   const [crypto, setCrypto] = useState(null);
   const { data: st, error } = useQuery({
@@ -103,6 +105,16 @@ export default function FeeStatement() {
         </div>
         <StatusPill tone={TONE[st.status]}>{LABEL[st.status]}</StatusPill>
       </header>
+
+      {mode === 'autopilot' && (
+        <p className="rounded-xl border border-gold-500/40 bg-navy-900 p-5 text-ink-100">
+          {st.periodNet > 0 && st.feeBase > 0
+            ? `Nouveau made you ${formatMoney(st.periodNet, c)} this period. The fee is ${st.feePct}% of the part above your previous best, which is ${formatMoney(st.amountDue, c)}.`
+            : st.periodNet < 0
+              ? `This period lost ${formatMoney(Math.abs(st.periodNet), c)}, so there is no fee.`
+              : 'There is no fee for this period.'}
+        </p>
+      )}
 
       <section className="rounded-xl border border-navy-700 bg-navy-900 p-6">
         <h2 className="font-display text-xl text-ink-100">How this was worked out</h2>

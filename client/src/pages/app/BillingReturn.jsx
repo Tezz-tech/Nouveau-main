@@ -3,6 +3,23 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { post } from '../../lib/api.js';
 import { useSocketEvent } from '../../lib/socket.js';
 import Button from '../../components/ui/Button.jsx';
+import { motion, useReducedMotion } from 'framer-motion';
+
+/** One gold ring that settles once. Nothing repeats, and nothing moves for reduced motion. */
+function Celebrate() {
+  const reduce = useReducedMotion();
+  return (
+    <motion.div
+      aria-hidden="true"
+      initial={reduce ? false : { scale: 0.6, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      transition={{ duration: 0.5, ease: 'easeOut' }}
+      className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border-2 border-gold-500 text-3xl text-gold-400"
+    >
+      ✓
+    </motion.div>
+  );
+}
 
 /**
  * Where the card checkout sends the customer back. The URL is never trusted: we ask the server,
@@ -58,6 +75,7 @@ export default function BillingReturn() {
     <div className="mx-auto max-w-xl space-y-4 text-center" role="status" aria-live="polite">
       {payment.status === 'succeeded' && (
         <>
+          <Celebrate />
           <h1 className="text-3xl text-ink-100">You&apos;re all set</h1>
           <p className="text-ink-400">
             {payment.purpose === 'performance_fee'

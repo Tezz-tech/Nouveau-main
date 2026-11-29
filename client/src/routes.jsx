@@ -1,4 +1,3 @@
-import { Navigate } from 'react-router-dom';
 import PublicLayout from './components/layout/PublicLayout.jsx';
 import Landing from './pages/Landing.jsx';
 
@@ -33,12 +32,23 @@ export const routes = [
       { path: '*', ...lazyRoute(() => import('./pages/NotFound.jsx')) },
     ],
   },
-  // Signed-in area (functional slice for now; the designed, mode-aware app arrives in Phase 6).
+  // Signed-in area. One set of pages that adapt to Autopilot or Pro (see useExperienceMode).
   {
     path: '/app',
     ...lazyRoute(() => import('./pages/app/AppLayout.jsx')),
     children: [
-      { index: true, element: <Navigate to="accounts" replace /> },
+      { index: true, ...lazyRoute(() => import('./pages/app/Home.jsx')) },
+      { path: 'onboarding', ...lazyRoute(() => import('./pages/app/onboarding/Onboarding.jsx')) },
+      { path: 'strategies', ...lazyRoute(() => import('./pages/app/AppStrategies.jsx')) },
+      { path: 'strategies/:slug', ...lazyRoute(() => import('./pages/app/AppStrategyDetail.jsx')) },
+      { path: 'subscriptions', ...lazyRoute(() => import('./pages/app/Subscriptions.jsx')) },
+      { path: 'activity', ...lazyRoute(() => import('./pages/app/Activity.jsx')) },
+      { path: 'analytics', ...lazyRoute(() => import('./pages/app/Analytics.jsx')) },
+      { path: 'learn', ...lazyRoute(() => import('./pages/app/Learn.jsx')) },
+      { path: 'me', ...lazyRoute(() => import('./pages/app/Me.jsx')) },
+      { path: 'settings', ...lazyRoute(() => import('./pages/app/Settings.jsx')) },
+      { path: 'referrals', ...lazyRoute(() => import('./pages/app/Referrals.jsx')) },
+      { path: 'notifications', ...lazyRoute(() => import('./pages/app/Notifications.jsx')) },
       { path: 'accounts', ...lazyRoute(() => import('./pages/app/Accounts.jsx')) },
       { path: 'accounts/:id', ...lazyRoute(() => import('./pages/app/AccountDetail.jsx')) },
       { path: 'billing', ...lazyRoute(() => import('./pages/app/Billing.jsx')) },
