@@ -46,6 +46,10 @@ export const routes = [
         path: 'billing/checkout/:subscriptionId',
         ...lazyRoute(() => import('./pages/app/Checkout.jsx')),
       },
+      {
+        path: 'billing/fees/:id',
+        ...lazyRoute(() => import('./pages/app/FeeStatement.jsx')),
+      },
       { path: 'billing/return', ...lazyRoute(() => import('./pages/app/BillingReturn.jsx')) },
       { path: 'billing/mock-checkout', ...lazyRoute(() => import('./pages/app/MockCheckout.jsx')) },
     ],

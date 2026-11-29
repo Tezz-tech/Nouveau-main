@@ -24,13 +24,15 @@ const MIN = 60_000;
 const OPEN = ['initialized', 'pending'];
 
 /** Letters and digits only: Paystack allows only alphanumerics, "-", "." and "=" in a reference. */
-const newReference = () => `nv${randomBytes(14).toString('hex')}`;
+export const newReference = () => `nv${randomBytes(14).toString('hex')}`;
 
 export async function publicPayment(p) {
   const out = {
     id: String(p._id),
     provider: p.provider,
     kind: p.kind,
+    purpose: p.purpose,
+    feeStatement: p.feeStatement ? String(p.feeStatement) : undefined,
     status: p.status,
     amount: p.amount,
     currency: p.currency,
@@ -86,7 +88,7 @@ async function priceOf(sub) {
 }
 
 /** The charge for a provider: NGN kobo at the admin rate for Paystack, USD cents for crypto. */
-function chargeFor(provider, usdCents, rate) {
+export function chargeFor(provider, usdCents, rate) {
   return provider === 'paystack'
     ? { amount: usdCentsToKobo(usdCents, rate), currency: 'NGN', fxRate: rate }
     : { amount: usdCents, currency: 'USD', fxRate: undefined };
@@ -94,6 +96,25 @@ function chargeFor(provider, usdCents, rate) {
 
 const push = (p) => emitToUser(p.user, 'payment:updated', { id: String(p._id), status: p.status });
 const addEvent = (id, e) => Payment.updateOne({ _id: id }, { $push: { events: e } });
+
+/** Crypto needs one of the offered coins; a coin means nothing for card payments. */
+export function assertPayCurrency(provider, payCurrency) {
+  if (provider === 'nowpayments') {
+    if (!payCurrency || !env.payCurrencies.includes(payCurrency))
+      throw new AppError(
+        422,
+        'bad_pay_currency',
+        'Choose one of the available crypto currencies.',
+        { options: env.payCurrencies },
+      );
+  } else if (payCurrency) {
+    throw new AppError(
+      422,
+      'bad_pay_currency',
+      'A crypto currency applies to crypto payments only.',
+    );
+  }
+}
 
 /**
  * Start a payment for a subscription. Re-uses a still-open checkout for the same choice, so
@@ -105,29 +126,21 @@ export async function startCheckout(user, { subscriptionId, provider, payCurrenc
   const payable =
     sub.status === 'pending_payment' ||
     sub.status === 'past_due' ||
-    (sub.status === 'paused' && sub.pauseReason === 'unpaid_fee') ||
+    (sub.status === 'paused' &&
+      sub.pauseReason === 'unpaid_fee' &&
+      sub.billing?.pausedFor !== 'fee') ||
     (sub.status === 'active' && Boolean(sub.currentPeriodEnd)); // paying early
+  if (sub.status === 'paused' && sub.billing?.pausedFor === 'fee')
+    throw new AppError(
+      409,
+      'fee_unpaid',
+      'Copying is paused because a performance fee is unpaid. Pay the fee and it restarts by itself.',
+    );
   if (!payable)
     throw new AppError(409, 'not_payable', 'This subscription does not need a payment.');
   const kind = sub.status === 'pending_payment' ? 'initial' : 'renewal';
 
-  if (provider === 'nowpayments') {
-    if (!payCurrency || !env.payCurrencies.includes(payCurrency))
-      throw new AppError(
-        422,
-        'bad_pay_currency',
-        'Choose one of the available crypto currencies.',
-        {
-          options: env.payCurrencies,
-        },
-      );
-  } else if (payCurrency) {
-    throw new AppError(
-      422,
-      'bad_pay_currency',
-      'A crypto currency applies to crypto payments only.',
-    );
-  }
+  assertPayCurrency(provider, payCurrency);
 
   const now = new Date();
   const existing = await Payment.findOne({
@@ -157,7 +170,7 @@ export async function startCheckout(user, { subscriptionId, provider, payCurrenc
 }
 
 /** Ask the provider for a checkout. On failure the payment is marked failed and the user told why. */
-async function openCheckout(payment, user, { payCurrency }, settings, req) {
+export async function openCheckout(payment, user, { payCurrency }, settings, req) {
   const adapter = getProvider(payment.provider);
   try {
     const out = await adapter.createCheckout(payment, {
@@ -349,6 +362,14 @@ async function fulfil(payment, result) {
       overpaid: payment.crypto?.overpaid || undefined,
     },
   });
+
+  if (payment.purpose === 'performance_fee') {
+    // Loaded here, not at the top, because the fee service itself imports this file.
+    const { fulfilFeePayment } = await import('./fees.js');
+    await fulfilFeePayment(payment);
+    push(await Payment.findById(payment._id));
+    return;
+  }
 
   const sub = payment.subscription ? await Subscription.findById(payment.subscription) : null;
   if (!sub || ['cancelled', 'expired'].includes(sub.status)) {
@@ -568,37 +589,30 @@ export async function setDefaultMethod(user, id, req) {
 }
 
 /**
- * Charge the user's default saved card for a subscription's next period.
+ * Charge a user's default saved card. `build(settings)` returns the payment fields (purpose,
+ * amounts, subscription...). Shared by renewals and performance fees.
  * @returns {Promise<{ok: boolean, payment?: object, reason?: string}>}
  */
-export async function chargeSavedCard(sub, { now = new Date() } = {}) {
+export async function chargeSaved(userId, { now = new Date(), build }) {
   const method = await PaymentMethod.findOne({
-    user: sub.user,
+    user: userId,
     isLive: true,
     isDefault: true,
     reusable: true,
   });
   if (!method) return { ok: false, reason: 'no_card' };
   if (method.failures >= 3) return { ok: false, reason: 'card_failing' };
-  const [user, { usdCents }, settings] = await Promise.all([
-    User.findById(sub.user),
-    priceOf(sub),
-    getSettings(),
-  ]);
+  const [user, settings] = await Promise.all([User.findById(userId), getSettings()]);
+  const fields = await build(settings);
   const adapter = getProvider('paystack');
   const payment = await Payment.create({
-    user: sub.user,
+    user: userId,
     provider: 'paystack',
-    kind: 'renewal',
-    subscription: sub._id,
-    plan: sub.plan,
-    usdCents,
-    ...chargeFor('paystack', usdCents, settings.usdNgnRate),
     reference: newReference(),
     status: 'pending',
     savedMethod: method._id,
-    attempt: (sub.billing?.retriesDone ?? 0) + 1,
     expiresAt: new Date(now.getTime() + settings.paymentWindowMinutes * MIN),
+    ...fields,
   });
   let result;
   try {
@@ -622,13 +636,31 @@ export async function chargeSavedCard(sub, { now = new Date() } = {}) {
   return { ok: after.status === 'pending', payment: after, reason: after.failureReason };
 }
 
+/** Charge the default saved card for a subscription's next period. */
+export const chargeSavedCard = (sub, { now = new Date() } = {}) =>
+  chargeSaved(sub.user, {
+    now,
+    build: async (settings) => {
+      const { usdCents } = await priceOf(sub);
+      return {
+        kind: 'renewal',
+        subscription: sub._id,
+        plan: sub.plan,
+        usdCents,
+        ...chargeFor('paystack', usdCents, settings.usdNgnRate),
+        attempt: (sub.billing?.retriesDone ?? 0) + 1,
+      };
+    },
+  });
+
 /** Pay now with the saved card (for a past-due or paused subscription, or paying early). */
 export async function paySavedNow(user, subscriptionId) {
   const sub = await Subscription.findOne({ _id: subscriptionId, user: user._id });
   if (!sub) throw new AppError(404, 'not_found', 'Subscription not found.');
   if (
     !['active', 'past_due', 'paused'].includes(sub.status) ||
-    (sub.status === 'paused' && sub.pauseReason !== 'unpaid_fee')
+    (sub.status === 'paused' && sub.pauseReason !== 'unpaid_fee') ||
+    (sub.status === 'paused' && sub.billing?.pausedFor === 'fee')
   )
     throw new AppError(409, 'not_payable', 'This subscription does not need a payment.');
   const out = await chargeSavedCard(sub);

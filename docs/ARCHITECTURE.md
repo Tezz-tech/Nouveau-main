@@ -100,7 +100,7 @@ Details, the verified-versus-unverified table and the mock triggers are in `docs
 - **Queue:** `inline` (in-process, no Redis) or `bullmq`. Job payloads never carry secrets.
 - **Realtime:** `/user` (per-user rooms) and `/admin` (2FA-verified admins), authenticated with the
   access token and the same database checks as HTTP. Redis adapter in production.
-- **Not built yet:** the fee engine, the designed user app, the admin UI, bots and predictions.
+- **Not built yet:** the designed user app, the admin UI, bots and predictions.
 
 ## Phase 4: payments and subscription billing
 
@@ -121,5 +121,17 @@ Details, the verified-versus-unverified table, renewal rules and webhook URLs ar
 - **Billing sweep:** the `billing-sweep` job runs the renewal, retry, past-due, grace, pause and
   expiry rules (`services/renewals.js`).
 - **Replaces** the Phase 3 `dev-activate` route: nothing is copied until it is paid for.
+
+## Phase 5: performance fees
+
+Rules, collection and the currency handling are in `docs/FEES.md`.
+
+- **Maths:** `packages/shared/fees.js`, pure and unit-tested. The server only gathers inputs.
+- **Model:** `FeeStatement` is the per-subscription ledger (cumulative and high-water mark before
+  and after, trade lines copied in). `CopiedTrade.feeStatement` stamps each billed trade.
+- **Fee sweep:** the `fee-sweep` job closes ended periods (and final periods), then collects,
+  retries, reminds and pauses. Every step is idempotent and repairs a half-finished earlier run.
+- **Collection** reuses the Phase 4 `Payment`, `PaymentMethod` and `chargeSaved`; billing's
+  `fulfil` hands `performance_fee` payments to the fee service.
 
 Data model for later phases is documented here as it is built.

@@ -10,7 +10,7 @@ export const PAYMENT_STATUSES = Object.freeze([
   'expired',
   'refunded',
 ]);
-export const PAYMENT_KINDS = Object.freeze(['initial', 'renewal']);
+export const PAYMENT_KINDS = Object.freeze(['initial', 'renewal', 'fee']);
 
 /** Days of copying one plan buys. Quarterly is three 30-day months. */
 export const PLAN_DAYS = Object.freeze({ monthly: 30, quarterly: 90 });
@@ -69,8 +69,25 @@ export const settingsPatchSchema = z
     retryDays: z.array(z.number().int().min(0).max(30)).max(6),
     expireAfterPausedDays: z.number().int().min(1).max(365),
     paymentWindowMinutes: z.number().int().min(10).max(10080),
+    feeDueDays: z.number().int().min(0).max(60),
+    feePeriodMonths: z
+      .number()
+      .int()
+      .refine((n) => [1, 2, 3, 6, 12].includes(n)),
+    /** US dollars per one unit of each account currency (NGN comes from usdNgnRate). */
+    fxToUsd: z.record(z.string().regex(/^[A-Z]{3}$/), z.number().positive().max(1000)),
   })
   .partial()
   .strict();
 
 export const autoRenewSchema = z.object({ enabled: z.boolean() }).strict();
+
+/** Pay a performance-fee statement by card page or crypto. */
+export const feeCheckoutSchema = checkoutSchema.omit({ subscriptionId: true });
+
+const reason = z.string().trim().min(5, 'Give a reason of at least a few words').max(500);
+export const feeWaiveSchema = z.object({ reason }).strict();
+/** The new amount due in the statement's own currency, in minor units (cents). */
+export const feeAdjustSchema = z
+  .object({ amount: z.number().int().min(0).max(1_000_000_000), reason })
+  .strict();

@@ -24,12 +24,14 @@ const schema = new mongoose.Schema(
     net: { type: Number, default: 0 }, // profit + swap + commission
     currency: String,
     status: { type: String, enum: ['open', 'closed'], default: 'open' },
+    /** The performance-fee statement this closed trade was billed on (set once, never changed). */
+    feeStatement: { type: mongoose.Schema.Types.ObjectId, ref: 'FeeStatement' },
   },
   { timestamps: true },
 );
 
 schema.index({ tradingAccount: 1, externalId: 1 }, { unique: true });
-schema.index({ subscription: 1, closeTime: 1 }); // fee periods
+schema.index({ subscription: 1, status: 1, feeStatement: 1, closeTime: 1 }); // unbilled trades
 schema.index({ tradingAccount: 1, openTime: -1 }); // activity feeds
 
 export const CopiedTrade = mongoose.models.CopiedTrade || mongoose.model('CopiedTrade', schema);

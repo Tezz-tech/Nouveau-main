@@ -18,9 +18,16 @@ import {
 } from '../services/strategies.js';
 import { metaApiStats, recalcStrategyStats } from '../services/sync.js';
 import { AppError } from '../lib/errors.js';
-import { settingsPatchSchema } from '@nouveau/shared/payments';
+import { settingsPatchSchema, feeWaiveSchema, feeAdjustSchema } from '@nouveau/shared/payments';
 import { Payment } from '../models/Payment.js';
 import { getSettings, updateSettings } from '../services/settings.js';
+import {
+  adminListStatements,
+  adminGetStatement,
+  waiveStatement,
+  adjustStatement,
+  runFeeSweep,
+} from '../services/fees.js';
 import { publicPayment } from '../services/billing.js';
 import { getProvider } from '../integrations/payments/index.js';
 import { applyResult } from '../services/billing.js';
@@ -69,6 +76,45 @@ export function adminRouter() {
     if (!p) throw new AppError(404, 'not_found', 'Payment not found.');
     await applyResult(p._id, await getProvider(p.provider).verify(p), 'system');
     res.json({ payment: await publicPayment(await Payment.findById(p._id)) });
+  });
+
+  // ----- Performance fees -----
+  r.get('/fees', async (req, res) => {
+    res.json({
+      statements: await adminListStatements({
+        status: typeof req.query.status === 'string' ? req.query.status : undefined,
+        limit: Number(req.query.limit) || 100,
+      }),
+    });
+  });
+  r.get('/fees/:id', validate({ params: idParams }), async (req, res) => {
+    res.json({ statement: await adminGetStatement(req.valid.params.id) });
+  });
+  r.post(
+    '/fees/:id/waive',
+    validate({ params: idParams, body: feeWaiveSchema }),
+    async (req, res) => {
+      await waiveStatement({ _id: actor(req) }, req.valid.params.id, req.body.reason, req);
+      res.json({ statement: await adminGetStatement(req.valid.params.id) });
+    },
+  );
+  r.post(
+    '/fees/:id/adjust',
+    validate({ params: idParams, body: feeAdjustSchema }),
+    async (req, res) => {
+      await adjustStatement(
+        { _id: actor(req) },
+        req.valid.params.id,
+        req.body.amount,
+        req.body.reason,
+        req,
+      );
+      res.json({ statement: await adminGetStatement(req.valid.params.id) });
+    },
+  );
+  // Run the fee sweep now instead of waiting for the schedule.
+  r.post('/fees/run', requireRole('super_admin'), async (_req, res) => {
+    res.json({ summary: await runFeeSweep() });
   });
 
   // ----- MetaApi -----

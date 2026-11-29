@@ -37,6 +37,7 @@ async function transition(sub, to, { reason, actor, req, extra = {} } = {}) {
   const from = sub.status;
   sub.status = to;
   sub.pauseReason = to === 'paused' ? reason : undefined;
+  if (to !== 'paused') sub.set('billing.pausedFor', undefined);
   for (const [path, value] of Object.entries(extra)) sub.set(path, value); // supports dotted paths
   await sub.save();
   await audit(req ?? null, {
@@ -59,6 +60,7 @@ export function publicSubscription(s) {
     plan: s.plan,
     status: s.status,
     pauseReason: s.pauseReason,
+    pausedFor: s.billing?.pausedFor,
     risk: s.risk,
     currentPeriodStart: s.currentPeriodStart,
     currentPeriodEnd: s.currentPeriodEnd,
@@ -140,6 +142,14 @@ export async function createSubscription(
       'This strategy is not accepting new subscribers right now.',
     );
   }
+
+  // Loaded here because the fee service itself imports this file.
+  if (await (await import('./fees.js')).hasOverdueFee(user._id))
+    throw new AppError(
+      409,
+      'fees_unpaid',
+      'You have an overdue performance fee. Pay it from your billing page before starting another strategy.',
+    );
 
   const merged = { multiplier: strategy.recommendedMultiplier.default, ...risk };
   validateRisk(merged, strategy);
@@ -249,6 +259,12 @@ export async function resumeSubscription(user, id, req) {
   const sub = await loadOwned(user._id, id);
   if (sub.status !== 'paused')
     throw new AppError(409, 'not_paused', 'This subscription is not paused.');
+  if (sub.pauseReason === 'unpaid_fee' && sub.billing?.pausedFor === 'fee')
+    throw new AppError(
+      409,
+      'fee_unpaid',
+      'Copying restarts by itself as soon as your performance fee is paid.',
+    );
   if (!USER_RESUMABLE.includes(sub.pauseReason)) {
     throw new AppError(
       409,
@@ -276,7 +292,12 @@ export async function cancelSubscription(id, { actor, reason, req } = {}) {
     actor,
     req,
     reason,
-    extra: { cancelledAt: new Date(), autoRenew: false, 'copyFactory.synced': false },
+    extra: {
+      cancelledAt: new Date(),
+      endedAt: new Date(),
+      autoRenew: false,
+      'copyFactory.synced': false,
+    },
   });
   return sub;
 }
@@ -358,7 +379,7 @@ export async function expireSubscription(id, { reason, actor, req } = {}) {
     actor,
     req,
     reason,
-    extra: { autoRenew: false, 'copyFactory.synced': false },
+    extra: { autoRenew: false, endedAt: new Date(), 'copyFactory.synced': false },
   });
   await notify(sub.user, {
     type: 'subscription.expired',
@@ -409,6 +430,7 @@ export async function applyRenewal(id, { provider, actor, now = new Date() } = {
   if (!sub) throw new AppError(404, 'not_found', 'Subscription not found.');
   if (!['active', 'past_due', 'paused'].includes(sub.status)) return sub;
   if (sub.status === 'paused' && sub.pauseReason !== 'unpaid_fee') return sub;
+  const stillOwesFee = sub.status === 'paused' && sub.billing?.pausedFor === 'fee';
 
   const start = sub.currentPeriodEnd && sub.currentPeriodEnd > now ? sub.currentPeriodEnd : now;
   const dates = {
@@ -434,6 +456,16 @@ export async function applyRenewal(id, { provider, actor, now = new Date() } = {
     emitToUser(sub.user, 'subscription:updated', publicSubscription(sub));
   } else if (sub.status === 'past_due') {
     await transition(sub, 'active', { actor, extra: { ...dates, ...cleared } });
+  } else if (stillOwesFee) {
+    // The subscription is paid, but copying stays paused until the performance fee is too.
+    for (const [k, v] of Object.entries({
+      ...dates,
+      ...cleared,
+      'billing.pausedAt': sub.billing.pausedAt,
+    }))
+      sub.set(k, v);
+    await sub.save();
+    emitToUser(sub.user, 'subscription:updated', publicSubscription(sub));
   } else {
     // Paused for non-payment: set the new period, then restart copying.
     for (const [k, v] of Object.entries({ ...dates, ...cleared })) sub.set(k, v);

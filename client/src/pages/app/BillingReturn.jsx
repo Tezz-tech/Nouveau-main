@@ -60,10 +60,14 @@ export default function BillingReturn() {
         <>
           <h1 className="text-3xl text-ink-100">You&apos;re all set</h1>
           <p className="text-ink-400">
-            Payment received. Your strategy is starting on your account.
+            {payment.purpose === 'performance_fee'
+              ? 'Payment received. Your performance fee is settled.'
+              : 'Payment received. Your strategy is starting on your account.'}
           </p>
-          <Link to="/app/accounts">
-            <Button>Go to my accounts</Button>
+          <Link to={payment.purpose === 'performance_fee' ? '/app/billing' : '/app/accounts'}>
+            <Button>
+              {payment.purpose === 'performance_fee' ? 'Back to billing' : 'Go to my accounts'}
+            </Button>
           </Link>
         </>
       )}
@@ -92,7 +96,13 @@ export default function BillingReturn() {
             crypto.
           </p>
           {payment.subscription && (
-            <Link to={`/app/billing/checkout/${payment.subscription}`}>
+            <Link
+              to={
+                payment.purpose === 'performance_fee'
+                  ? `/app/billing/fees/${payment.feeStatement}`
+                  : `/app/billing/checkout/${payment.subscription}`
+              }
+            >
               <Button>Try again</Button>
             </Link>
           )}

@@ -53,17 +53,21 @@ verified with a TOTP code (otherwise `403 two_factor_required`).
 
 ### MetaApi and strategy management
 
-| Method    | Path                                 | Notes                                                                                                                                                     |
-| --------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET       | `/admin/metaapi/stats`               | Deployed MetaApi accounts, estimated monthly cost, idle candidates                                                                                        |
-| GET/PATCH | `/admin/settings`                    | Billing settings; PATCH is super admin only and audited: `usdNgnRate, graceDays, renewDaysBefore, retryDays, expireAfterPausedDays, paymentWindowMinutes` |
-| GET       | `/admin/payments`                    | Filter by `status`, `provider`, `kind`; `limit`                                                                                                           |
-| POST      | `/admin/payments/:id/recheck`        | Ask the provider again about a stuck payment                                                                                                              |
-| GET/POST  | `/admin/master-accounts`             | Provision a master (PROVIDER) account. The password is not stored                                                                                         |
-| GET/POST  | `/admin/strategies`                  | List all, or create a strategy bound to a master and to a CopyFactory strategy                                                                            |
-| PATCH     | `/admin/strategies/:id`              | Edit (renaming updates CopyFactory). The slug is immutable                                                                                                |
-| POST      | `/admin/strategies/:id/status`       | `draft`, `live`, `paused`, `retired`. Pausing or retiring pauses every active subscriber (reason `admin`)                                                 |
-| POST      | `/admin/strategies/:id/recalc-stats` | Recompute stats from the master's history now                                                                                                             |
+| Method    | Path                                 | Notes                                                                                                                                                                                           |
+| --------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET       | `/admin/metaapi/stats`               | Deployed MetaApi accounts, estimated monthly cost, idle candidates                                                                                                                              |
+| GET/PATCH | `/admin/settings`                    | Billing settings; PATCH is super admin only and audited: `usdNgnRate, graceDays, renewDaysBefore, retryDays, expireAfterPausedDays, paymentWindowMinutes, feeDueDays, feePeriodMonths, fxToUsd` |
+| GET       | `/admin/payments`                    | Filter by `status`, `provider`, `kind`; `limit`                                                                                                                                                 |
+| POST      | `/admin/payments/:id/recheck`        | Ask the provider again about a stuck payment                                                                                                                                                    |
+| GET       | `/admin/fees`, `/admin/fees/:id`     | Performance-fee statements (filter `status`); the detail includes trade lines                                                                                                                   |
+| POST      | `/admin/fees/:id/waive`              | `{reason}`. Due statements only; audited; customer notified                                                                                                                                     |
+| POST      | `/admin/fees/:id/adjust`             | `{amount, reason}` in the statement currency's minor units. 0 waives                                                                                                                            |
+| POST      | `/admin/fees/run`                    | Super admin: run the fee sweep now                                                                                                                                                              |
+| GET/POST  | `/admin/master-accounts`             | Provision a master (PROVIDER) account. The password is not stored                                                                                                                               |
+| GET/POST  | `/admin/strategies`                  | List all, or create a strategy bound to a master and to a CopyFactory strategy                                                                                                                  |
+| PATCH     | `/admin/strategies/:id`              | Edit (renaming updates CopyFactory). The slug is immutable                                                                                                                                      |
+| POST      | `/admin/strategies/:id/status`       | `draft`, `live`, `paused`, `retired`. Pausing or retiring pauses every active subscriber (reason `admin`)                                                                                       |
+| POST      | `/admin/strategies/:id/recalc-stats` | Recompute stats from the master's history now                                                                                                                                                   |
 
 ## Strategies (public) `/api/strategies`
 
@@ -118,6 +122,17 @@ created as `pending_payment`; nothing is copied until a payment for it succeeds.
 (header `x-nowpayments-sig`). The body is read raw. `200`: processed, duplicate, or unknown
 reference. `401`: missing or bad signature. `400`: empty or malformed body. `500`: processing failed
 (the provider should retry).
+
+## Performance fees `/api/fees` (signed in)
+
+Rules and collection are in `docs/FEES.md`.
+
+| Method | Path             | Notes                                                                                                                                  |
+| ------ | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/`              | Your statements, newest first, with the amount due and what it would be charged as now                                                 |
+| GET    | `/:id`           | One statement with every trade line, the high-water mark before and after, and the formula in words                                    |
+| POST   | `/:id/checkout`  | `provider, payCurrency?`. Card page or crypto address for a due fee; re-uses an open checkout. `409 no_rate` if it cannot be converted |
+| POST   | `/:id/pay-saved` | Charge the default saved card now. `409 no_saved_card`, `402 card_declined`                                                            |
 
 ## Notifications `/api/notifications` (signed in)
 

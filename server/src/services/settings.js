@@ -16,6 +16,16 @@ export const DEFAULTS = {
   expireAfterPausedDays: 30,
   /** How long a checkout stays valid before it expires. */
   paymentWindowMinutes: 60,
+  /** Days from issue until a performance-fee statement is due. */
+  feeDueDays: 7,
+  /** Fee periods are calendar-aligned: 1 = monthly, 3 = quarterly. */
+  feePeriodMonths: 1,
+  /**
+   * US dollars per one unit of an account currency, set by hand like the naira rate. These are
+   * placeholders: a super admin should set them before the first fee run. NGN is derived from
+   * usdNgnRate, and an account currency not listed here cannot be charged until it is added.
+   */
+  fxToUsd: { USD: 1, EUR: 1.08, GBP: 1.27, CAD: 0.73, AUD: 0.65, CHF: 1.12, ZAR: 0.055 },
 };
 
 export async function getSettings() {

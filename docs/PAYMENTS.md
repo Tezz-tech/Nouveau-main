@@ -120,11 +120,12 @@ unless that provider's mode is `mock`. Mock state is lost on restart.
 ## Settings (super admin)
 
 `GET/PATCH /api/admin/settings`: `usdNgnRate`, `graceDays`, `renewDaysBefore`, `retryDays`,
-`expireAfterPausedDays`, `paymentWindowMinutes`. Every change is audited with before and after.
+`expireAfterPausedDays`, `paymentWindowMinutes`, and (Phase 5) `feeDueDays`, `feePeriodMonths`,
+`fxToUsd`. Every change is audited with before and after.
 
 ## Not built here
 
 - Refunds (provider refunds and the policy), receipts as PDFs, and admin tools to refund or credit.
-- Performance-fee collection (Phase 5 reuses `Payment`, `PaymentMethod` and `chargeSavedCard`).
+- Performance-fee collection lives in `docs/FEES.md`; it reuses `Payment`, `PaymentMethod` and `chargeSaved`.
 - Automatic USD→NGN rate fetching (the rate is set by hand, as the spec says).
 - Dunning emails beyond the in-app and email notices above; richer templates arrive with Phase 8.

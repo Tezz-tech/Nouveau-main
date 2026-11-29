@@ -16,11 +16,21 @@
 3. Open http://localhost:5173, sign in, go to **Accounts**, link a mock account (any server name, a
    numeric account number, any password), then subscribe to a strategy. Simulated trades arrive
    every few seconds. `docs/METAAPI.md` lists inputs that trigger each error path.
-   Subscribing takes you to checkout. In mock mode the "provider" page lets you pay, decline, pay a
+   Subscribing takes you to checkout. Performance-fee statements appear under Billing once a month has ended (`docs/FEES.md`). In mock mode the "provider" page lets you pay, decline, pay a
    card that fails on renewal, or pay crypto too little, too much or not at all. See
    `docs/PAYMENTS.md`.
 4. For admin routes: set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`, run `npm run seed -w server`,
    sign in, enable 2FA, then sign in again with a code.
+
+## Performance fees
+
+- Before the first fee run, set real `fxToUsd` rates (Settings) for every account currency your
+  customers use. A statement for a currency with no rate stays unpaid with `collectionNote: no_rate`
+  and an error in the log; add the rate and the next sweep collects it.
+- `POST /api/admin/fees/run` (super admin) runs the fee sweep immediately.
+- In tests, `runFeeSweep(now)` takes a date, which is how a month is simulated
+  (`server/test/fees.test.js`).
+- Statements stuck `due` with a `collectionNote` need a person: `no_rate`, `card_failing`.
 
 ## Checks
 

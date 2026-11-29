@@ -103,7 +103,10 @@ export function createNowPayments({
         price_amount: payment.usdCents / 100,
         price_currency: 'usd',
         order_id: payment.reference,
-        order_description: `Nouveau ${payment.plan ?? ''} subscription`.trim(),
+        order_description:
+          payment.purpose === 'performance_fee'
+            ? 'Nouveau performance fee'
+            : `Nouveau ${payment.plan ?? ''} subscription`.trim(),
         ipn_callback_url: ipnUrl,
       };
       if (payCurrency) {

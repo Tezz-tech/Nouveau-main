@@ -5,6 +5,7 @@ import { getQueue } from '../queue/index.js';
 import { getMetaApi } from '../integrations/metaapi/index.js';
 import { Strategy } from '../models/Strategy.js';
 import { runBillingSweep } from '../services/renewals.js';
+import { runFeeSweep } from '../services/fees.js';
 import { linkAccountJob } from '../services/accounts.js';
 import {
   syncAllTrades,
@@ -26,6 +27,7 @@ export const HANDLERS = {
   'recalc-stats': recalcAllStrategyStats,
   'undeploy-idle': () => undeployIdleAccounts(),
   'billing-sweep': () => runBillingSweep(),
+  'fee-sweep': () => runFeeSweep(),
 };
 
 /** Recurring work and how often it runs. */
@@ -36,6 +38,7 @@ export const SCHEDULE = [
   ['recalc-stats', HOUR],
   ['undeploy-idle', 24 * HOUR],
   ['billing-sweep', env.BILLING_SCHEDULE_MINUTES * MIN],
+  ['fee-sweep', env.BILLING_SCHEDULE_MINUTES * MIN],
 ];
 
 /** Register handlers on the queue. Safe to call more than once. */

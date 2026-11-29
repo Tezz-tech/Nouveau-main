@@ -44,6 +44,8 @@ const schema = new mongoose.Schema(
       lastAttemptAt: Date,
       invoiceSentAt: Date, // crypto renewal invoice or card reminder for the current period
       pausedAt: Date,
+      /** Why an `unpaid_fee` pause happened: the subscription itself, or a performance fee. */
+      pausedFor: { type: String, enum: ['subscription', 'fee'] },
     },
 
     // Performance-fee bookkeeping (used from Phase 5). Minor units of the account currency.
@@ -52,6 +54,12 @@ const schema = new mongoose.Schema(
 
     startedAt: Date,
     cancelledAt: Date,
+    /** When copying ended for good (cancelled or expired). The final fee statement closes here. */
+    endedAt: Date,
+    /** Set once the final fee statement has been issued. */
+    feeFinalizedAt: Date,
+    /** Fee periods up to this boundary have been closed (with or without a statement). */
+    feeClosedThrough: Date,
   },
   { timestamps: true },
 );

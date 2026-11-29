@@ -124,7 +124,10 @@ async function sweepOne(id, now, settings, summary) {
     // 4. Grace is over: stop copying until it is paid.
     if (sub.status === 'past_due' && now >= new Date(since.getTime() + settings.graceDays * DAY)) {
       await pauseSubscription(sub._id, 'unpaid_fee');
-      await Subscription.updateOne({ _id: sub._id }, { 'billing.pausedAt': now });
+      await Subscription.updateOne(
+        { _id: sub._id },
+        { 'billing.pausedAt': now, 'billing.pausedFor': 'subscription' },
+      );
       summary.paused++;
       await notify(sub.user, {
         type: 'subscription.paused_unpaid',

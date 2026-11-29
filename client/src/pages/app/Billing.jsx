@@ -64,7 +64,7 @@ function Subscriptions({ onChange }) {
           const needsPayment =
             s.status === 'pending_payment' ||
             s.status === 'past_due' ||
-            (s.status === 'paused' && s.pauseReason === 'unpaid_fee');
+            (s.status === 'paused' && s.pauseReason === 'unpaid_fee' && s.pausedFor !== 'fee');
           return (
             <li key={s.id} className="rounded-lg border border-navy-700 p-4 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -85,7 +85,13 @@ function Subscriptions({ onChange }) {
                   Payment is overdue. Copying will pause soon unless you pay.
                 </p>
               )}
-              {s.status === 'paused' && s.pauseReason === 'unpaid_fee' && (
+              {s.status === 'paused' && s.pausedFor === 'fee' && (
+                <p role="alert" className="mt-3 text-loss">
+                  Copying is paused because a performance fee is unpaid. Pay it below and copying
+                  restarts by itself.
+                </p>
+              )}
+              {s.status === 'paused' && s.pauseReason === 'unpaid_fee' && s.pausedFor !== 'fee' && (
                 <p role="alert" className="mt-3 text-loss">
                   Copying is paused because payment is overdue. Pay and it restarts by itself.
                 </p>
@@ -134,6 +140,87 @@ function Subscriptions({ onChange }) {
   );
 }
 
+const FEE_TONE = { due: 'pending', paid: 'ok', waived: 'paused', no_fee: 'paused' };
+
+function Fees() {
+  const qc = useQueryClient();
+  const { data: fees = [] } = useQuery({
+    queryKey: ['fees'],
+    queryFn: () => get('/fees').then((d) => d.statements),
+  });
+  const { data: strategies = [] } = useQuery({
+    queryKey: ['strategies'],
+    queryFn: () => get('/strategies').then((d) => d.strategies),
+  });
+  useSocketEvent('payment:updated', () => qc.invalidateQueries({ queryKey: ['fees'] }));
+  const name = (id) => strategies.find((s) => s.id === id)?.name ?? 'Strategy';
+  const owing = fees.filter((f) => f.status === 'due');
+
+  return (
+    <section className="rounded-xl border border-navy-700 bg-navy-900 p-6">
+      <h2 className="font-display text-xl text-ink-100">Performance fees</h2>
+      <p className="mt-1 text-sm text-ink-400">
+        A share of the profit a strategy makes on your account, only on closed trades and only above
+        your previous peak. Losses are never charged, and you never pay twice for the same profit.
+      </p>
+      {owing.length > 0 && (
+        <p role="status" className="mt-3 text-sm text-gold-500">
+          {owing.length === 1 ? 'You have a fee to pay.' : `You have ${owing.length} fees to pay.`}
+        </p>
+      )}
+      {!fees.length ? (
+        <p className="mt-3 text-sm text-ink-400">
+          No statements yet. The first one arrives after the end of the month in which a strategy
+          closes a trade for you.
+        </p>
+      ) : (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <caption className="sr-only">Your performance-fee statements, newest first</caption>
+            <thead className="text-xs uppercase tracking-wider text-ink-400">
+              <tr>
+                <th className="py-2 pr-4">Period</th>
+                <th className="pr-4">Strategy</th>
+                <th className="pr-4 text-right">Net profit</th>
+                <th className="pr-4 text-right">Fee</th>
+                <th className="pr-4">Status</th>
+                <th>
+                  <span className="sr-only">Open</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {fees.map((f) => (
+                <tr key={f.id} className="border-t border-navy-700">
+                  <td className="py-3 pr-4 text-ink-100">
+                    {f.period.replace('-final', ' (final)')}
+                  </td>
+                  <td className="pr-4 text-ink-400">{name(f.strategy)}</td>
+                  <td className="pr-4 text-right tabular-nums text-ink-100">
+                    {f.periodNet < 0 ? '▼ ' : f.periodNet > 0 ? '▲ ' : ''}
+                    {formatMoney(f.periodNet, f.currency, { signed: true })}
+                  </td>
+                  <td className="pr-4 text-right tabular-nums text-ink-100">
+                    {formatMoney(f.amountDue || 0, f.currency)}
+                  </td>
+                  <td className="pr-4">
+                    <StatusPill tone={FEE_TONE[f.status]}>{f.status.replace('_', ' ')}</StatusPill>
+                  </td>
+                  <td>
+                    <Link to={`/app/billing/fees/${f.id}`} className="text-gold-500 underline">
+                      {f.status === 'due' ? 'Pay' : 'View'}
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function Billing() {
   const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ['billing'], queryFn: () => get('/billing/summary') });
@@ -152,6 +239,7 @@ export default function Billing() {
     <div className="space-y-6">
       <h1 className="text-3xl text-ink-100">Billing</h1>
       <Subscriptions onChange={refresh} />
+      <Fees />
 
       <section className="rounded-xl border border-navy-700 bg-navy-900 p-6">
         <h2 className="font-display text-xl text-ink-100">Saved cards</h2>
@@ -212,7 +300,9 @@ export default function Billing() {
                   <tr key={p.id} className="border-t border-navy-700">
                     <td className="py-3 pr-4 text-ink-100">{day(p.paidAt ?? p.createdAt)}</td>
                     <td className="pr-4 text-ink-400">
-                      {p.kind === 'initial' ? 'Start' : 'Renewal'} ({p.plan})
+                      {p.kind === 'fee'
+                        ? 'Performance fee'
+                        : `${p.kind === 'initial' ? 'Start' : 'Renewal'} (${p.plan})`}
                     </td>
                     <td className="pr-4 text-ink-400">
                       {p.provider === 'paystack' ? 'Card' : 'Crypto'}
