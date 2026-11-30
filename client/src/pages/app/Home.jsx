@@ -8,6 +8,7 @@ import StatusPill from '../../components/ui/StatusPill.jsx';
 import Term from '../../components/app/Term.jsx';
 import Tour from '../../components/app/Tour.jsx';
 import { StoryItem } from '../../components/app/Story.jsx';
+import { Confidence, PredictionNote, StatusChip } from '../../components/app/predictions.jsx';
 import {
   Alerts,
   EquityChart,
@@ -228,6 +229,12 @@ function ProDashboard() {
     queryKey: ['analytics'],
     queryFn: () => get('/me/analytics').then((d) => d.strategies),
   });
+  // Predictions can be off, or need the disclaimer first: the widget simply stays away then.
+  const { data: preds } = useQuery({
+    queryKey: ['pred', 'list', 'widget'],
+    queryFn: () => get('/predictions?limit=3'),
+    retry: false,
+  });
   const { data: feed } = useQuery({
     queryKey: ['activity', 'pro'],
     queryFn: () => get('/me/activity?limit=50'),
@@ -318,6 +325,40 @@ function ProDashboard() {
           <p className="mt-3 text-sm text-ink-400">Results appear after your first closed trade.</p>
         )}
       </section>
+
+      {preds?.items?.length > 0 && (
+        <section className="rounded-xl border border-navy-700 bg-navy-900 p-6">
+          <div className="flex items-baseline justify-between">
+            <h2 className="font-display text-xl text-ink-100">Latest predictions</h2>
+            <Link
+              to="/app/predictions"
+              className="text-sm text-gold-400 underline underline-offset-2"
+            >
+              All predictions
+            </Link>
+          </div>
+          <ul className="mt-2 divide-y divide-navy-700 text-sm">
+            {preds.items.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <Link
+                  to={`/app/predictions/${p.id}`}
+                  className="text-ink-100 underline-offset-2 hover:underline"
+                >
+                  {p.symbol} {p.direction === 'buy' ? '▲ Buy' : '▼ Sell'}{' '}
+                  <span className="text-ink-400">{p.timeframe}</span>
+                </Link>
+                <span className="flex items-center gap-3">
+                  <Confidence value={p.confidence} />
+                  <StatusChip status={p.status} resolved={p.resolved} />
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3">
+            <PredictionNote />
+          </div>
+        </section>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-xl border border-navy-700 bg-navy-900 p-6">

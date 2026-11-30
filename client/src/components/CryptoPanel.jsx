@@ -57,7 +57,9 @@ export default function CryptoPanel({ initial }) {
         <p className="mt-2 text-ink-400">
           {payment.purpose === 'performance_fee'
             ? 'Your performance fee is settled. Thank you.'
-            : 'Your subscription is active and copying has started.'}
+            : payment.purpose === 'predictions'
+              ? 'Live predictions are on for the next 30 days.'
+              : 'Your subscription is active and copying has started.'}
         </p>
         {payment.crypto?.overpaid && (
           <p className="mt-2 text-sm text-ink-400">
@@ -66,10 +68,20 @@ export default function CryptoPanel({ initial }) {
           </p>
         )}
         <Link
-          to={payment.purpose === 'performance_fee' ? '/app/billing' : '/app/accounts'}
+          to={
+            payment.purpose === 'performance_fee'
+              ? '/app/billing'
+              : payment.purpose === 'predictions'
+                ? '/app/predictions'
+                : '/app/accounts'
+          }
           className="mt-4 inline-block text-gold-500 underline"
         >
-          {payment.purpose === 'performance_fee' ? 'Back to billing' : 'Go to your accounts'}
+          {payment.purpose === 'performance_fee'
+            ? 'Back to billing'
+            : payment.purpose === 'predictions'
+              ? 'See predictions'
+              : 'Go to your accounts'}
         </Link>
       </div>
     );

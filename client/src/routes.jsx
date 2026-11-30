@@ -27,6 +27,20 @@ export const routes = [
       { path: 'terms', ...lazyRoute(legal, (m) => m.Terms) },
       { path: 'privacy', ...lazyRoute(legal, (m) => m.Privacy) },
       { path: 'refunds', ...lazyRoute(legal, (m) => m.Refunds) },
+      {
+        path: 'track-record',
+        ...lazyRoute(
+          () => import('./pages/app/predictions/TrackRecord.jsx'),
+          (m) => m.PublicTrackRecord,
+        ),
+      },
+      {
+        path: 'track-record/methodology',
+        ...lazyRoute(
+          () => import('./pages/app/predictions/TrackRecord.jsx'),
+          (m) => m.Methodology,
+        ),
+      },
       { path: 'login', ...lazyRoute(auth, (m) => m.Login) },
       { path: 'signup', ...lazyRoute(auth, (m) => m.Signup) },
       { path: '*', ...lazyRoute(() => import('./pages/NotFound.jsx')) },
@@ -49,6 +63,20 @@ export const routes = [
       { path: 'settings', ...lazyRoute(() => import('./pages/app/Settings.jsx')) },
       { path: 'referrals', ...lazyRoute(() => import('./pages/app/Referrals.jsx')) },
       { path: 'notifications', ...lazyRoute(() => import('./pages/app/Notifications.jsx')) },
+      { path: 'verify', ...lazyRoute(() => import('./pages/app/Verify.jsx')) },
+      { path: 'predictions', ...lazyRoute(() => import('./pages/app/predictions/Feed.jsx')) },
+      {
+        path: 'predictions/track-record',
+        ...lazyRoute(
+          () => import('./pages/app/predictions/TrackRecord.jsx'),
+          (m) => m.ProTrackRecord,
+        ),
+      },
+      {
+        path: 'predictions/watchlist',
+        ...lazyRoute(() => import('./pages/app/predictions/Watchlist.jsx')),
+      },
+      { path: 'predictions/:id', ...lazyRoute(() => import('./pages/app/predictions/Detail.jsx')) },
       { path: 'accounts', ...lazyRoute(() => import('./pages/app/Accounts.jsx')) },
       { path: 'accounts/:id', ...lazyRoute(() => import('./pages/app/AccountDetail.jsx')) },
       { path: 'billing', ...lazyRoute(() => import('./pages/app/Billing.jsx')) },
@@ -62,6 +90,94 @@ export const routes = [
       },
       { path: 'billing/return', ...lazyRoute(() => import('./pages/app/BillingReturn.jsx')) },
       { path: 'billing/mock-checkout', ...lazyRoute(() => import('./pages/app/MockCheckout.jsx')) },
+    ],
+  },
+  // Admin app: its own layout. The server still checks the role and a 2FA-verified session.
+  {
+    path: '/admin',
+    ...lazyRoute(() => import('./pages/admin/AdminLayout.jsx')),
+    children: [
+      { index: true, ...lazyRoute(() => import('./pages/admin/Overview.jsx')) },
+      {
+        path: 'users',
+        ...lazyRoute(
+          () => import('./pages/admin/Users.jsx'),
+          (m) => m.Users,
+        ),
+      },
+      {
+        path: 'users/:id',
+        ...lazyRoute(
+          () => import('./pages/admin/Users.jsx'),
+          (m) => m.UserDetail,
+        ),
+      },
+      { path: 'kyc', ...lazyRoute(() => import('./pages/admin/Review.jsx')) },
+      {
+        path: 'accounts',
+        ...lazyRoute(
+          () => import('./pages/admin/Money.jsx'),
+          (m) => m.Accounts,
+        ),
+      },
+      {
+        path: 'subscriptions',
+        ...lazyRoute(
+          () => import('./pages/admin/Money.jsx'),
+          (m) => m.Subscriptions,
+        ),
+      },
+      {
+        path: 'payments',
+        ...lazyRoute(
+          () => import('./pages/admin/Money.jsx'),
+          (m) => m.Payments,
+        ),
+      },
+      {
+        path: 'fees',
+        ...lazyRoute(
+          () => import('./pages/admin/Money.jsx'),
+          (m) => m.Fees,
+        ),
+      },
+      {
+        path: 'strategies',
+        ...lazyRoute(
+          () => import('./pages/admin/Catalog.jsx'),
+          (m) => m.Strategies,
+        ),
+      },
+      { path: 'bots', ...lazyRoute(() => import('./pages/admin/Bots.jsx')) },
+      { path: 'predictions', ...lazyRoute(() => import('./pages/admin/PredictionsAdmin.jsx')) },
+      {
+        path: 'broadcast',
+        ...lazyRoute(
+          () => import('./pages/admin/System.jsx'),
+          (m) => m.Broadcast,
+        ),
+      },
+      {
+        path: 'settings',
+        ...lazyRoute(
+          () => import('./pages/admin/System.jsx'),
+          (m) => m.Settings,
+        ),
+      },
+      {
+        path: 'content',
+        ...lazyRoute(
+          () => import('./pages/admin/System.jsx'),
+          (m) => m.Content,
+        ),
+      },
+      {
+        path: 'audit',
+        ...lazyRoute(
+          () => import('./pages/admin/System.jsx'),
+          (m) => m.Audit,
+        ),
+      },
     ],
   },
   // Token / type / component review page. Outside the public shell on purpose.

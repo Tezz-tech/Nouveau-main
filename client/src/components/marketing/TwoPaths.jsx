@@ -99,10 +99,13 @@ export default function TwoPaths() {
               <Button variant="secondary">I trade myself</Button>
             </Link>
             <Link
-              to="/how-it-works#predictions"
+              to="/track-record/methodology"
               className="text-sm text-gold-400 underline underline-offset-4"
             >
               How predictions are graded
+            </Link>
+            <Link to="/track-record" className="text-sm text-gold-400 underline underline-offset-4">
+              See the public track record
             </Link>
           </div>
         </Reveal>

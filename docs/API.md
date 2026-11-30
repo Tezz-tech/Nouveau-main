@@ -53,21 +53,36 @@ verified with a TOTP code (otherwise `403 two_factor_required`).
 
 ### MetaApi and strategy management
 
-| Method    | Path                                 | Notes                                                                                                                                                                                           |
-| --------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET       | `/admin/metaapi/stats`               | Deployed MetaApi accounts, estimated monthly cost, idle candidates                                                                                                                              |
-| GET/PATCH | `/admin/settings`                    | Billing settings; PATCH is super admin only and audited: `usdNgnRate, graceDays, renewDaysBefore, retryDays, expireAfterPausedDays, paymentWindowMinutes, feeDueDays, feePeriodMonths, fxToUsd` |
-| GET       | `/admin/payments`                    | Filter by `status`, `provider`, `kind`; `limit`                                                                                                                                                 |
-| POST      | `/admin/payments/:id/recheck`        | Ask the provider again about a stuck payment                                                                                                                                                    |
-| GET       | `/admin/fees`, `/admin/fees/:id`     | Performance-fee statements (filter `status`); the detail includes trade lines                                                                                                                   |
-| POST      | `/admin/fees/:id/waive`              | `{reason}`. Due statements only; audited; customer notified                                                                                                                                     |
-| POST      | `/admin/fees/:id/adjust`             | `{amount, reason}` in the statement currency's minor units. 0 waives                                                                                                                            |
-| POST      | `/admin/fees/run`                    | Super admin: run the fee sweep now                                                                                                                                                              |
-| GET/POST  | `/admin/master-accounts`             | Provision a master (PROVIDER) account. The password is not stored                                                                                                                               |
-| GET/POST  | `/admin/strategies`                  | List all, or create a strategy bound to a master and to a CopyFactory strategy                                                                                                                  |
-| PATCH     | `/admin/strategies/:id`              | Edit (renaming updates CopyFactory). The slug is immutable                                                                                                                                      |
-| POST      | `/admin/strategies/:id/status`       | `draft`, `live`, `paused`, `retired`. Pausing or retiring pauses every active subscriber (reason `admin`)                                                                                       |
-| POST      | `/admin/strategies/:id/recalc-stats` | Recompute stats from the master's history now                                                                                                                                                   |
+| Method    | Path                                                | Notes                                                                                                                                                                                           |
+| --------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET       | `/admin/metaapi/stats`                              | Deployed MetaApi accounts, estimated monthly cost, idle candidates                                                                                                                              |
+| GET/PATCH | `/admin/settings`                                   | Billing settings; PATCH is super admin only and audited: `usdNgnRate, graceDays, renewDaysBefore, retryDays, expireAfterPausedDays, paymentWindowMinutes, feeDueDays, feePeriodMonths, fxToUsd` |
+| GET       | `/admin/payments`                                   | Filter by `status`, `provider`, `kind`; `limit`                                                                                                                                                 |
+| POST      | `/admin/payments/:id/recheck`                       | Ask the provider again about a stuck payment                                                                                                                                                    |
+| GET       | `/admin/overview`                                   | MRR, active subscriptions, equity under copy, fees issued and collected, churn, MetaApi cost, Autopilot vs Pro split                                                                            |
+| GET       | `/admin/users`, `/admin/users/:id`                  | Search (`q`, `mode`, `status`, `kyc`, `page`); detail with accounts, subscriptions, payments, fees                                                                                              |
+| POST      | `/admin/users/:id/suspend`                          | `{suspend, reason}`. Signs the user out everywhere. Not for staff or yourself                                                                                                                   |
+| POST      | `/admin/users/:id/impersonate`                      | A 15-minute **read-only** token on your own session. Every write is refused (`403 read_only`). Audited                                                                                          |
+| GET       | `/admin/accounts`, `/admin/subscriptions`           | Lists, filter by `state` or `status`                                                                                                                                                            |
+| GET       | `/admin/kyc`, `/admin/kyc/:id`                      | Queue; opening a submission decrypts its files and is audited                                                                                                                                   |
+| POST      | `/admin/kyc/:id/review`                             | `{approve, reason?}` (reason required to reject)                                                                                                                                                |
+| GET       | `/admin/audit`                                      | Super admin. Filters: `actor, action (prefix), targetKind, targetId, from, to, before, limit`                                                                                                   |
+| POST      | `/admin/broadcast`                                  | Super admin. `{title, body, audience: all\|autopilot\|pro, email}`                                                                                                                              |
+| PUT       | `/admin/content/:doc`                               | Super admin. `{markdown, reason}`                                                                                                                                                               |
+| GET/POST  | `/admin/bots`, `/admin/bots/:id/rotate              | enabled                                                                                                                                                                                         | events` | Create (key and secret shown once), rotate, disable, recent events |
+| POST      | `/admin/strategies/:id/kill-switch`                 | `{mode: normal\|close_only\|halt, confirm: <strategy name>, reason}`. Halt pauses every subscriber (`kill_switch`)                                                                              |
+| POST      | `/admin/kill-switch`                                | Super admin. Same, for everything. `confirm` is `ALL STRATEGIES`                                                                                                                                |
+| GET       | `/admin/predictions`, `/admin/predictions/accuracy` | Feed and accuracy per bot                                                                                                                                                                       |
+| POST      | `/admin/predictions/:id/override`                   | Super admin. `{status, reason}`. The platform's grade is kept and the call is marked corrected                                                                                                  |
+| GET       | `/admin/fees`, `/admin/fees/:id`                    | Performance-fee statements (filter `status`); the detail includes trade lines                                                                                                                   |
+| POST      | `/admin/fees/:id/waive`                             | `{reason}`. Due statements only; audited; customer notified                                                                                                                                     |
+| POST      | `/admin/fees/:id/adjust`                            | `{amount, reason}` in the statement currency's minor units. 0 waives                                                                                                                            |
+| POST      | `/admin/fees/run`                                   | Super admin: run the fee sweep now                                                                                                                                                              |
+| GET/POST  | `/admin/master-accounts`                            | Provision a master (PROVIDER) account. The password is not stored                                                                                                                               |
+| GET/POST  | `/admin/strategies`                                 | List all, or create a strategy bound to a master and to a CopyFactory strategy                                                                                                                  |
+| PATCH     | `/admin/strategies/:id`                             | Edit (renaming updates CopyFactory). The slug is immutable                                                                                                                                      |
+| POST      | `/admin/strategies/:id/status`                      | `draft`, `live`, `paused`, `retired`. Pausing or retiring pauses every active subscriber (reason `admin`)                                                                                       |
+| POST      | `/admin/strategies/:id/recalc-stats`                | Recompute stats from the master's history now                                                                                                                                                   |
 
 ## Strategies (public) `/api/strategies`
 
@@ -157,6 +172,47 @@ Rules and collection are in `docs/FEES.md`.
 | GET    | `/:id`           | One statement with every trade line, the high-water mark before and after, and the formula in words                                    |
 | POST   | `/:id/checkout`  | `provider, payCurrency?`. Card page or crypto address for a due fee; re-uses an open checkout. `409 no_rate` if it cannot be converted |
 | POST   | `/:id/pay-saved` | Charge the default saved card now. `409 no_saved_card`, `402 card_declined`                                                            |
+
+## Predictions `/api/predictions` (signed in, Pro mode only)
+
+Everything here answers `404` for anyone not in Pro mode, in a country where predictions are off, or
+while they are off globally: the feature is not hinted at. The versioned disclaimer must be accepted
+first (`403 disclaimer_required`). Access is `full` (paid plan, or an active subscription if that is
+switched on) or `preview`: calls appear after the preview delay with their levels and reasoning
+hidden (`locked: true`) until they settle. See `docs/BOT_CONTRACT.md` for how they are graded.
+
+| Method  | Path                 | Notes                                                                                                                       |
+| ------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| GET     | `/status`            | Disclaimer version and acceptance, plan and access, offered symbols and timeframes. Works before the disclaimer is accepted |
+| POST    | `/disclaimer`        | `{doc: "predictions", version}`                                                                                             |
+| GET     | `/`                  | The feed. Filters: `symbol, timeframe, bot, status, minConfidence, open, before, limit`                                     |
+| GET     | `/:id`, `/:id/chart` | One prediction; thinned 1-minute candles around it (not for locked ones)                                                    |
+| GET     | `/track-record`      | Figures over every call, including stops, expiries and withdrawals (all time and 90 days)                                   |
+| GET     | `/history`           | Settled calls, newest first                                                                                                 |
+| GET/PUT | `/watchlist`         | `{symbols, alerts: {newPredictions, statusChanges, minConfidence, email}}`                                                  |
+| GET     | `/prices?symbols=`   | Latest price for offered symbols                                                                                            |
+| POST    | `/plan/checkout`     | `provider, payCurrency?`. 30 days of live access, paid like any payment                                                     |
+
+Live events on the user socket: `prediction:new` and `prediction:updated`, sent only to people with
+full access who accepted the disclaimer.
+
+## Public `/api/public` (no sign-in)
+
+| Method | Path            | Notes                                                                                               |
+| ------ | --------------- | --------------------------------------------------------------------------------------------------- |
+| GET    | `/`             | `regulatorText, maintenanceMode`                                                                    |
+| GET    | `/content/:doc` | A super admin's edited legal page (`terms, privacy, refunds, risk-disclosure`), or `markdown: null` |
+| GET    | `/track-record` | Settled predictions only, with every loss and expiry                                                |
+
+## Identity `/api/kyc` (signed in)
+
+`GET /` status. `POST /` `{idType, files: [{name, mime, data (base64)}]}`: 1 to 3 JPG, PNG or PDF files,
+2 MB each, checked by content not just name, stored encrypted. Manual review in v1.
+
+## Bot Gateway `/api/bot/v1`
+
+Signed requests from bots: `POST /heartbeat`, `GET /control`, `POST /events`, `POST /predictions`,
+`POST /predictions/:id/invalidate`, `GET /market`. See `docs/BOT_CONTRACT.md`.
 
 ## Notifications `/api/notifications` (signed in)
 

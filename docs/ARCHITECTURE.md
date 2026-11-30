@@ -100,7 +100,7 @@ Details, the verified-versus-unverified table and the mock triggers are in `docs
 - **Queue:** `inline` (in-process, no Redis) or `bullmq`. Job payloads never carry secrets.
 - **Realtime:** `/user` (per-user rooms) and `/admin` (2FA-verified admins), authenticated with the
   access token and the same database checks as HTTP. Redis adapter in production.
-- **Not built yet:** the admin UI, bots and predictions.
+- **Not built yet:**, bots and predictions.
 
 ## Phase 4: payments and subscription billing
 
@@ -155,5 +155,30 @@ Rules, collection and the currency handling are in `docs/FEES.md`.
 - **Mail preference:** `prefs.emailNotifications` stops account and trade email only. Billing,
   fee, subscription and security email is always sent.
 - **Not built here:** KYC, the country allowlist and data export (Phase 8), predictions (Phase 7).
+
+## Phase 7: admin, bots and predictions
+
+- **Bot Gateway** (`routes/botGateway.js`, `services/bots.js`): mounted before the JSON parser
+  because the HMAC covers the exact bytes. The API key is stored as a hash, the signing secret
+  encrypted (an HMAC needs the secret itself, so a hash would not do). Each signature is accepted
+  once (`BotNonce`, TTL), inside a 60-second window. Contract: `docs/BOT_CONTRACT.md`.
+- **Kill switches:** a bot's mode (`normal`, `close_only`, `halt`) and a global mode are combined by
+  taking the strictest. `halt` pauses subscribers with `kill_switch`; going back to normal restarts
+  only the ones a kill switch paused, and only if no other switch still holds them. Confirmation by
+  typing the strategy's name (or `ALL STRATEGIES`), with a reason.
+- **Predictions:** the model makes the published fields immutable. Grading is a pure function
+  (`packages/shared/predictions.js`) run by the `evaluate-predictions` job over one-minute candles
+  from the price feed (`integrations/prices`, mock or live through MetaApi). Updates only apply if the
+  prediction is still in the state it was read in, and graded candles are skipped, so the job is safe
+  to repeat. The track record is computed from the predictions themselves (no separate cache).
+- **Access:** Pro mode only, enforced on the server (404 otherwise), then a versioned disclaimer, then
+  `full` or `preview` (delay and redaction in `viewOf`). Live pushes go to each entitled user's room.
+  At large scale this should become a socket room per tier.
+- **Admin app:** `/admin`, its own layout, API in `routes/adminOps.js` and `services/adminOps.js`.
+  Read-only impersonation is a token flag (`ro`) checked in `authenticate`.
+- **KYC:** manual review behind `integrations/kyc` semantics (`services/kyc.js`); files are encrypted
+  at rest and opening them is audited.
+- **Settings added:** maintenance mode (503 for customer routes, with sign-in, admin, health, webhooks
+  and the gateway left open), regulator footer text, KYC requirement, predictions switches and pricing.
 
 Data model for later phases is documented here as it is built.

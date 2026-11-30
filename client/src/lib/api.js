@@ -8,7 +8,14 @@ let accessToken = null;
 let refreshing = null;
 const listeners = new Set();
 
-export const getAccessToken = () => accessToken;
+let impersonation = null;
+/** While an admin views a customer (read-only), this token is used instead of their own. */
+export const setImpersonation = (token) => {
+  impersonation = token;
+  listeners.forEach((fn) => fn(getAccessToken()));
+};
+export const isImpersonating = () => Boolean(impersonation);
+export const getAccessToken = () => impersonation ?? accessToken;
 export const setAccessToken = (t) => {
   accessToken = t;
   listeners.forEach((fn) => fn(t));
@@ -62,13 +69,18 @@ export function refreshSession() {
 
 export async function api(method, path, body) {
   try {
-    return await raw(method, path, body, accessToken);
+    return await raw(method, path, body, getAccessToken());
   } catch (err) {
     if (
       err.status === 401 &&
       ['invalid_token', 'unauthenticated'].includes(err.code) &&
       path !== '/auth/refresh'
     ) {
+      // An impersonation token cannot be refreshed: it simply ends.
+      if (impersonation) {
+        setImpersonation(null);
+        throw err;
+      }
       if (await refreshSession()) return raw(method, path, body, accessToken);
     }
     throw err;
@@ -77,5 +89,6 @@ export async function api(method, path, body) {
 
 export const get = (p) => api('GET', p);
 export const post = (p, b) => api('POST', p, b);
+export const put = (p, b) => api('PUT', p, b);
 export const patch = (p, b) => api('PATCH', p, b);
 export const del = (p) => api('DELETE', p);

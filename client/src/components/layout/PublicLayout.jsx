@@ -29,10 +29,11 @@ const FOOTER = {
     ['/terms', 'Terms'],
     ['/privacy', 'Privacy'],
     ['/refunds', 'Refund policy'],
+    ['/track-record', 'Prediction track record'],
   ],
 };
 
-// Set by the operator in the environment; becomes a super-admin setting in Phase 7.
+// A build-time fallback; the super-admin setting (Admin > Settings) takes over once loaded.
 const REGULATOR_TEXT = import.meta.env.VITE_REGULATOR_TEXT;
 
 function Header() {
@@ -127,7 +128,20 @@ function Header() {
   );
 }
 
+/** The footer's registration text: the build-time value first, then the live setting. */
+function useRegulatorText() {
+  const [text, setText] = useState(REGULATOR_TEXT ?? '');
+  useEffect(() => {
+    fetch('/api/public')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.regulatorText && setText(d.regulatorText))
+      .catch(() => {});
+  }, []);
+  return text;
+}
+
 function Footer() {
+  const regulatorText = useRegulatorText();
   return (
     <footer className="mt-24 border-t border-navy-700 bg-navy-900/40">
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8">
@@ -160,7 +174,7 @@ function Footer() {
 
         <div className="mt-12 space-y-4 border-t border-navy-700 pt-8">
           <RiskWarning />
-          {REGULATOR_TEXT && <p className="text-xs text-ink-400">{REGULATOR_TEXT}</p>}
+          {regulatorText && <p className="text-xs text-ink-400">{regulatorText}</p>}
           <p className="text-xs text-ink-400">
             © {new Date().getFullYear()} Nouveau. All rights reserved.
           </p>

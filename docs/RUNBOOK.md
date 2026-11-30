@@ -30,6 +30,36 @@ words and tap-to-explain terms. The trader gets Pro: a short setup, comparison t
 Switch any time under Me, then Settings. Both need the demo seed (`npm run seed:demo -w server`)
 for strategies to appear.
 
+## Kill switch
+
+Per strategy: **Admin > Bots and kill switches**, choose the mode, type the strategy's name and a reason.
+
+- _Close only_: the bot opens nothing new. Subscribers keep copying.
+- _Halt_: the bot is told to stop and **every subscriber is paused** (`kill_switch`) and notified. Open
+  positions follow the strategy's `onPause` policy.
+- _Back to normal_ restarts exactly the subscriptions the switch paused.
+
+Everything at once: the **Global kill switch** (super admin, type `ALL STRATEGIES`). It overrides every
+bot, and a strategy switch cannot lift it. If the admin app itself is unreachable, the same call is
+`POST /api/admin/kill-switch`.
+
+A bot that goes quiet is marked offline after 90 seconds and the admins are notified. That does not
+pause subscribers by itself: the bot's positions are on the master account and keep copying.
+
+## Trying bots and predictions locally
+
+1. Seed (`npm run seed:demo -w server`), sign in as an admin with 2FA, open **Bots**, create a bot for a
+   strategy and copy the id, key and secret.
+2. `BOT_ID=... BOT_API_KEY=... BOT_SIGNING_SECRET=... node scripts/fake-bot.js` sends heartbeats and
+   publishes a demo prediction every two minutes. The mock price feed grades them.
+3. In Pro mode open **Predictions**. Without a paid plan you see a delayed preview; in Admin > Predictions
+   you can switch "included with a subscription" or set the preview delay to 0 to see live cards.
+
+## Identity review
+
+Admin > Identity review. Opening a submission shows personal documents and is audited. Set
+`kycRequired` in Settings to make verification a condition for subscribing.
+
 ## Performance fees
 
 - Before the first fee run, set real `fxToUsd` rates (Settings) for every account currency your

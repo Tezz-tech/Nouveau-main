@@ -80,11 +80,25 @@ export default function BillingReturn() {
           <p className="text-ink-400">
             {payment.purpose === 'performance_fee'
               ? 'Payment received. Your performance fee is settled.'
-              : 'Payment received. Your strategy is starting on your account.'}
+              : payment.purpose === 'predictions'
+                ? 'Payment received. Live predictions are on for 30 days.'
+                : 'Payment received. Your strategy is starting on your account.'}
           </p>
-          <Link to={payment.purpose === 'performance_fee' ? '/app/billing' : '/app/accounts'}>
+          <Link
+            to={
+              payment.purpose === 'performance_fee'
+                ? '/app/billing'
+                : payment.purpose === 'predictions'
+                  ? '/app/predictions'
+                  : '/app/accounts'
+            }
+          >
             <Button>
-              {payment.purpose === 'performance_fee' ? 'Back to billing' : 'Go to my accounts'}
+              {payment.purpose === 'performance_fee'
+                ? 'Back to billing'
+                : payment.purpose === 'predictions'
+                  ? 'See predictions'
+                  : 'Go to my accounts'}
             </Button>
           </Link>
         </>
@@ -113,6 +127,11 @@ export default function BillingReturn() {
             Nothing was charged. You can try again with the same or another card, or pay with
             crypto.
           </p>
+          {payment.purpose === 'predictions' && (
+            <Link to="/app/predictions">
+              <Button>Try again</Button>
+            </Link>
+          )}
           {payment.subscription && (
             <Link
               to={

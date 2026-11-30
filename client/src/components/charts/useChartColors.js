@@ -16,6 +16,8 @@ export function useChartColors() {
       goldFade: rgb('gold-500', 0.18),
       goldClear: rgb('gold-500', 0),
       loss: rgb('loss'),
+      profit: rgb('profit'),
+      ink: rgb('ink-100'),
       lossFade: rgb('loss', 0.22),
       lossClear: rgb('loss', 0),
     };

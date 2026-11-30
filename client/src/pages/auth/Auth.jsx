@@ -46,7 +46,9 @@ export function Login() {
         password: f.get('password'),
         ...(f.get('totp') ? { totp: f.get('totp') } : {}),
       });
-      navigate('/app');
+      navigate(
+        ['admin', 'super_admin'].includes(useAuth.getState().user?.role) ? '/admin' : '/app',
+      );
     } catch (err) {
       if (err.code === 'two_factor_required') setNeedsCode(true);
       else setError(err.message);

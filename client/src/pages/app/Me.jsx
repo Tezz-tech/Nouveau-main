@@ -10,6 +10,7 @@ const ITEMS = [
   ['/app/billing', 'Billing', 'Cards, payments and performance fees'],
   ['/app/referrals', 'Invite friends', 'Your link and who joined'],
   ['/app/notifications', 'Notifications', 'Everything we have told you'],
+  ['/app/verify', 'Verify your identity', 'A photo of your ID, reviewed by our team'],
   ['/app/settings', 'Settings', 'Profile, mode, security and privacy'],
 ];
 
@@ -37,6 +38,11 @@ export default function Me() {
           </li>
         ))}
       </ul>
+      {['admin', 'super_admin'].includes(me?.role) && (
+        <Link to="/admin" className="block text-sm text-gold-400 underline underline-offset-2">
+          Open the admin area
+        </Link>
+      )}
       <Button
         variant="secondary"
         onClick={async () => {

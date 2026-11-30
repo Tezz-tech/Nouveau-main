@@ -7,6 +7,7 @@ import { useLiveConnection, useSocketEvent } from '../../lib/socket.js';
 import { useExperienceMode, useMe } from '../../lib/me.js';
 import StatusPill from '../../components/ui/StatusPill.jsx';
 import RiskWarning from '../../components/ui/RiskWarning.jsx';
+import { isImpersonating, setImpersonation } from '../../lib/api.js';
 
 /** Navigation differs by mode: Autopilot is guided, Pro is dense. */
 const NAV = {
@@ -19,6 +20,7 @@ const NAV = {
   ],
   pro: [
     ['/app', 'Dashboard', true],
+    ['/app/predictions', 'Predictions'],
     ['/app/strategies', 'Strategies'],
     ['/app/analytics', 'Analytics'],
     ['/app/activity', 'Activity'],
@@ -68,6 +70,27 @@ function Shell() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 pb-24 pt-4 sm:px-8 sm:pb-12 sm:pt-6">
+      {isImpersonating() && (
+        <div
+          role="status"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gold-500 bg-navy-900 p-3 text-sm text-ink-100"
+        >
+          <span>
+            Viewing {me?.name ?? 'a customer'} as an admin. Read-only: nothing you do here changes
+            their account.
+          </span>
+          <button
+            type="button"
+            className="text-gold-400 underline"
+            onClick={() => {
+              setImpersonation(null);
+              window.location.assign('/admin/users');
+            }}
+          >
+            Exit
+          </button>
+        </div>
+      )}
       <header className="flex items-center justify-between gap-4 border-b border-navy-700 pb-3">
         <Link to="/app" className="font-display text-xl text-ink-100">
           Nouveau

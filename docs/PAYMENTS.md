@@ -117,6 +117,13 @@ checking**, so the webhook route runs exactly as in production. In development a
 it through the same handler as the real route. It is not mounted in production and refuses to run
 unless that provider's mode is `mock`. Mock state is lost on restart.
 
+## Predictions plan
+
+A 30-day plan for live predictions is an ordinary payment (`purpose = predictions`, price from the
+`predictionsMonthlyUsdCents` setting), through the same checkout, webhooks and idempotency. On
+success the user's `predictions.planExpiresAt` moves 30 days on from the later of now and the current
+end, so paying early stacks. It does not renew by itself.
+
 ## Settings (super admin)
 
 `GET/PATCH /api/admin/settings`: `usdNgnRate`, `graceDays`, `renewDaysBefore`, `retryDays`,
