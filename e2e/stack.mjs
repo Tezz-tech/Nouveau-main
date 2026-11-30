@@ -23,7 +23,7 @@ console.log('[e2e] mongo up');
 Object.assign(process.env, {
   NODE_ENV: 'development',
   PORT: '4100',
-  CLIENT_ORIGINS: 'http://localhost:4173',
+  CLIENT_ORIGINS: process.env.CLIENT_ORIGINS ?? 'http://localhost:4173',
   MONGODB_URI: mongo.getUri('nouveau_e2e'),
   LOG_LEVEL: 'warn',
   METAAPI_MODE: 'mock',
@@ -31,7 +31,7 @@ Object.assign(process.env, {
   NOWPAYMENTS_MODE: 'mock',
   MAIL_MODE: 'console',
   MOCK_SPEED: '0',
-  MOCK_TICK_MS: '1500',
+  MOCK_TICK_MS: process.env.MOCK_TICK_MS ?? '1500',
   QUEUE_MODE: 'inline',
 });
 process.chdir(path.join(root, 'server'));
@@ -59,7 +59,11 @@ http
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify(mail));
   })
-  .listen(4101);
+  .listen(4101, () =>
+    console.log(
+      '[e2e] ready. API http://localhost:4100  mail peek http://localhost:4101  demo login demo@nouveau.local / demo-password-1',
+    ),
+  );
 
 const stop = async () => {
   await mongo.stop();
