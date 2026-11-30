@@ -12,12 +12,12 @@ npm run demo
 
 Wait for `ready`. Then open **http://localhost:5173**. Everything is wiped when you stop it.
 
-| What                | Where                                                              |
-| ------------------- | ------------------------------------------------------------------ |
-| The website         | http://localhost:5173                                              |
-| Emails the app sent | http://localhost:4101 (JSON; find the link in the `text` field)    |
-| Ready-made customer | `demo@nouveau.local` / `demo-password-1`                           |
-| Admin               | `admin@nouveau.local` / see "Admin" below (needs 2FA set up first) |
+| What                | Where                                                                        |
+| ------------------- | ---------------------------------------------------------------------------- |
+| The website         | http://localhost:5173                                                        |
+| Emails the app sent | http://localhost:4101 (JSON; find the link in the `text` field)              |
+| Ready-made customer | `demo@nouveau.local` / `demo-password-1`                                     |
+| Admin               | `admin@nouveau.local` / `admin-password-1` (set up 2FA first, see section 6) |
 
 Test on a **real phone** too: connect it to the same Wi-Fi and open `http://<your computer's IP>:5173`
 (you may need to allow it through the firewall). Otherwise use the browser's phone view (F12, then the
@@ -108,9 +108,7 @@ These happen on a schedule. To speed them up use the demo customer, which alread
 
 ## 6. Admin and bots
 
-Create the first admin's 2FA: sign in as `admin@nouveau.local` (password is in the demo seed output;
-if you do not have it, stop the demo and run `npm run seed -w server` with `SEED_ADMIN_EMAIL` and
-`SEED_ADMIN_PASSWORD` set). Go to Me, Settings, set up two-step sign-in, sign out, sign in with a
+Create the first admin's 2FA: sign in as `admin@nouveau.local` / `admin-password-1`. Go to Me, Settings, set up two-step sign-in, sign out, sign in with a
 code. You are taken to `/admin`.
 
 - [ ] Overview shows figures. After you have made a few customers, check they make sense.
