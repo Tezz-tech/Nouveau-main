@@ -18,6 +18,22 @@ export function signAccessToken(user, { sid, mfa }) {
   });
 }
 
+/**
+ * A 15-minute, read-only token that lets an admin see what a user sees. It rides on the admin's own
+ * session, so signing out ends it, and every write is refused by the auth middleware.
+ */
+export function signImpersonationToken(target, { adminId, sid }) {
+  return jwt.sign(
+    { role: target.role, sid, mfa: false, ro: true, imp: String(adminId) },
+    env.JWT_ACCESS_SECRET,
+    {
+      subject: String(target._id),
+      expiresIn: 15 * 60,
+      algorithm: 'HS256',
+    },
+  );
+}
+
 export function verifyAccessToken(token) {
   try {
     return jwt.verify(token, env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] });

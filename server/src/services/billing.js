@@ -371,6 +371,13 @@ async function fulfil(payment, result) {
     return;
   }
 
+  if (payment.purpose === 'predictions') {
+    const { fulfilPredictionsPayment } = await import('./predictions.js');
+    await fulfilPredictionsPayment(payment);
+    push(await Payment.findById(payment._id));
+    return;
+  }
+
   const sub = payment.subscription ? await Subscription.findById(payment.subscription) : null;
   if (!sub || ['cancelled', 'expired'].includes(sub.status)) {
     // Paid for something that no longer exists. Money has moved, so a person must look at it.

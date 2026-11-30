@@ -21,6 +21,9 @@ import { PaymentMethod } from '../../src/models/PaymentMethod.js';
 import { WebhookEvent } from '../../src/models/WebhookEvent.js';
 import { Setting } from '../../src/models/Setting.js';
 import { FeeStatement } from '../../src/models/FeeStatement.js';
+import { Bot, BotEvent, BotNonce } from '../../src/models/Bot.js';
+import { Prediction, Watchlist } from '../../src/models/Prediction.js';
+import { KycSubmission } from '../../src/models/KycSubmission.js';
 import { setPayments } from '../../src/integrations/payments/index.js';
 
 export const bearer = (t) => ({ Authorization: `Bearer ${t}` });
@@ -44,6 +47,12 @@ export function useTradingEnv() {
         WebhookEvent,
         Setting,
         FeeStatement,
+        Bot,
+        BotEvent,
+        BotNonce,
+        Prediction,
+        Watchlist,
+        KycSubmission,
       ].map((m) => m.deleteMany({})),
     );
     ctx.raw = createMockMetaApi({ speed: 0 });

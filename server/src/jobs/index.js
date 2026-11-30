@@ -6,6 +6,8 @@ import { getMetaApi } from '../integrations/metaapi/index.js';
 import { Strategy } from '../models/Strategy.js';
 import { runBillingSweep } from '../services/renewals.js';
 import { runFeeSweep } from '../services/fees.js';
+import { sweepBotHealth } from '../services/bots.js';
+import { evaluatePredictions } from '../services/predictions.js';
 import { linkAccountJob } from '../services/accounts.js';
 import {
   syncAllTrades,
@@ -28,6 +30,8 @@ export const HANDLERS = {
   'undeploy-idle': () => undeployIdleAccounts(),
   'billing-sweep': () => runBillingSweep(),
   'fee-sweep': () => runFeeSweep(),
+  'bot-health': () => sweepBotHealth(),
+  'evaluate-predictions': () => evaluatePredictions(),
 };
 
 /** Recurring work and how often it runs. */
@@ -39,6 +43,8 @@ export const SCHEDULE = [
   ['undeploy-idle', 24 * HOUR],
   ['billing-sweep', env.BILLING_SCHEDULE_MINUTES * MIN],
   ['fee-sweep', env.BILLING_SCHEDULE_MINUTES * MIN],
+  ['bot-health', 30_000],
+  ['evaluate-predictions', 30_000],
 ];
 
 /** Register handlers on the queue. Safe to call more than once. */

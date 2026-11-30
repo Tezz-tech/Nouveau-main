@@ -18,7 +18,11 @@ export async function authenticate(req, _res, next) {
     throw new AppError(401, 'invalid_token', 'Your session has expired. Please sign in again.');
   if (user.status !== 'active')
     throw new AppError(403, 'account_suspended', 'This account is suspended.');
+  // An admin looking at someone's account sees it but cannot change anything.
+  if (claims.ro && !['GET', 'HEAD', 'OPTIONS'].includes(req.method))
+    throw new AppError(403, 'read_only', 'You are viewing this account read-only.');
   req.user = {
+    impersonatedBy: claims.imp,
     id: String(user._id),
     role: user.role, // read from the database, never trusted from the token
     sid: claims.sid,

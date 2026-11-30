@@ -56,6 +56,11 @@ const userSchema = new mongoose.Schema(
       emailNotifications: { type: Boolean, default: true },
     },
 
+    /** Paid access to live predictions. Pro users without it see a delayed preview. */
+    predictions: {
+      planExpiresAt: Date,
+    },
+
     kycStatus: { type: String, enum: ['none', 'pending', 'verified', 'rejected'], default: 'none' },
     referralCode: { type: String, unique: true, sparse: true },
     referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },

@@ -11,6 +11,7 @@ import { emitToUser } from '../realtime/index.js';
 import { audit } from './audit.js';
 import { notify } from './notify.js';
 import { ensureDeployed } from './deployment.js';
+import { getSettings } from './settings.js';
 
 const DAY = 86_400_000;
 
@@ -145,7 +146,13 @@ export async function createSubscription(
     );
   }
 
-  const { acceptances } = await User.findById(user._id).select('acceptances');
+  const { acceptances, kycStatus } = await User.findById(user._id).select('acceptances kycStatus');
+  if ((await getSettings()).kycRequired && kycStatus !== 'verified')
+    throw new AppError(
+      409,
+      'kyc_required',
+      'We need to verify your identity before you can subscribe. You can do it from your profile.',
+    );
   const accepted = acceptances?.find((a) => a.doc === 'risk');
   if (accepted?.version !== CURRENT_DISCLOSURES.risk)
     throw new AppError(

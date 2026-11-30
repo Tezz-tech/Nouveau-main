@@ -14,6 +14,11 @@ import { billingRouter } from './routes/billing.js';
 import { webhooksRouter } from './routes/webhooks.js';
 import { feesRouter } from './routes/fees.js';
 import { meRouter } from './routes/me.js';
+import { botGatewayRouter } from './routes/botGateway.js';
+import { kycRouter } from './routes/kyc.js';
+import { predictionsRouter } from './routes/predictions.js';
+import { publicRouter } from './routes/publicApi.js';
+import { maintenanceGate } from './middleware/maintenance.js';
 import { subscriptionsRouter } from './routes/subscriptions.js';
 import { strategiesRouter, notificationsRouter } from './routes/catalog.js';
 import { createLimiters, sanitizeInput } from './middleware/security.js';
@@ -40,11 +45,17 @@ export function createApp(opts = {}) {
   app.use(cors({ origin: env.clientOrigins, credentials: true }));
   // Webhooks need the raw bytes for signature checks, so they are mounted before the JSON parser.
   app.use('/api/webhooks', webhooksRouter());
+  // The bot gateway signs the exact bytes it sends, and identity documents are large: both bring
+  // their own body parsers, so they come before the general one.
+  app.use('/api/bot/v1', botGatewayRouter());
+  app.use('/api/kyc', kycRouter(limiters));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
   app.use(sanitizeInput);
 
   app.use('/api', limiters.global, healthRouter);
+  app.use('/api/public', publicRouter());
+  app.use(maintenanceGate);
   app.use('/api/auth', authRouter(limiters));
   app.use('/api/strategies', strategiesRouter());
   app.use('/api/accounts', accountsRouter(limiters));
@@ -52,6 +63,7 @@ export function createApp(opts = {}) {
   app.use('/api/billing', billingRouter(limiters));
   app.use('/api/fees', feesRouter(limiters));
   app.use('/api/me', meRouter(limiters));
+  app.use('/api/predictions', predictionsRouter(limiters));
   app.use('/api/notifications', notificationsRouter());
   app.use('/api/admin', adminRouter());
 

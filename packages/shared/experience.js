@@ -9,7 +9,7 @@ import { EXPERIENCE_MODES } from './index.js';
 // ---------- disclosures ----------
 
 /** The version users must have accepted before subscribing. Bump to force re-acceptance. */
-export const CURRENT_DISCLOSURES = Object.freeze({ risk: '2026-01' });
+export const CURRENT_DISCLOSURES = Object.freeze({ risk: '2026-01', predictions: '2026-01' });
 export const DISCLOSURE_DOCS = Object.freeze(Object.keys(CURRENT_DISCLOSURES));
 
 // ---------- goals and the risk questionnaire ----------

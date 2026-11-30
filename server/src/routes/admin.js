@@ -31,6 +31,7 @@ import {
 import { publicPayment } from '../services/billing.js';
 import { getProvider } from '../integrations/payments/index.js';
 import { applyResult } from '../services/billing.js';
+import { adminOpsRoutes } from './adminOps.js';
 
 const maskMaster = (m) => ({
   id: String(m._id),
@@ -154,6 +155,8 @@ export function adminRouter() {
     if (!strategy) throw new AppError(404, 'not_found', 'Strategy not found.');
     res.json(await recalcStrategyStats(strategy));
   });
+
+  adminOpsRoutes(r);
 
   return r;
 }

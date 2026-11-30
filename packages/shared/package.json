@@ -8,6 +8,8 @@
     ".": "./index.js",
     "./fees": "./fees.js",
     "./experience": "./experience.js",
+    "./predictions": "./predictions.js",
+    "./admin": "./admin.js",
     "./auth": "./auth.js",
     "./stats": "./stats.js",
     "./seed": "./seed.js",

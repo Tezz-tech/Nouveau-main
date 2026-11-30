@@ -17,7 +17,11 @@ const schema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     provider: { type: String, enum: PAYMENT_PROVIDERS, required: true },
-    purpose: { type: String, enum: ['subscription', 'performance_fee'], default: 'subscription' },
+    purpose: {
+      type: String,
+      enum: ['subscription', 'performance_fee', 'predictions'],
+      default: 'subscription',
+    },
     kind: { type: String, enum: PAYMENT_KINDS, default: 'initial' },
     subscription: { type: mongoose.Schema.Types.ObjectId, ref: 'Subscription', index: true },
     plan: { type: String, enum: ['monthly', 'quarterly'] },

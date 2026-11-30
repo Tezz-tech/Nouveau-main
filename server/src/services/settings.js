@@ -25,6 +25,24 @@ export const DEFAULTS = {
    * placeholders: a super admin should set them before the first fee run. NGN is derived from
    * usdNgnRate, and an account currency not listed here cannot be charged until it is added.
    */
+  /** Footer text with registration numbers, so it can change without a deploy. */
+  regulatorText: '',
+  /** Only super admins and the sign-in, health and webhook routes work while this is on. */
+  maintenanceMode: false,
+  /** Countries that may sign up. Empty means everyone. Enforced in Phase 8. */
+  allowedCountries: [],
+  /** When true, a user must pass identity review before subscribing. */
+  kycRequired: false,
+  /** Predictions: the master switch, countries it is off in, and who may see them in full. */
+  predictionsEnabled: true,
+  predictionsBlockedCountries: [],
+  predictionsIncludedWithSubscription: false,
+  /** A separate monthly plan (USD cents). 0 turns the plan off. */
+  predictionsMonthlyUsdCents: 1900,
+  /** Pro users without access see each prediction this long after it is published. */
+  predictionsPreviewDelayMinutes: 60,
+  predictionsSymbols: ['XAUUSD', 'EURUSD', 'GBPUSD', 'USDJPY'],
+  predictionsTimeframes: ['M15', 'H1', 'H4', 'D1'],
   fxToUsd: { USD: 1, EUR: 1.08, GBP: 1.27, CAD: 0.73, AUD: 0.65, CHF: 1.12, ZAR: 0.055 },
 };
 

@@ -10,7 +10,7 @@ export const PAYMENT_STATUSES = Object.freeze([
   'expired',
   'refunded',
 ]);
-export const PAYMENT_KINDS = Object.freeze(['initial', 'renewal', 'fee']);
+export const PAYMENT_KINDS = Object.freeze(['initial', 'renewal', 'fee', 'predictions']);
 
 /** Days of copying one plan buys. Quarterly is three 30-day months. */
 export const PLAN_DAYS = Object.freeze({ monthly: 30, quarterly: 90 });
@@ -70,6 +70,26 @@ export const settingsPatchSchema = z
     expireAfterPausedDays: z.number().int().min(1).max(365),
     paymentWindowMinutes: z.number().int().min(10).max(10080),
     feeDueDays: z.number().int().min(0).max(60),
+    regulatorText: z.string().trim().max(400),
+    maintenanceMode: z.boolean(),
+    allowedCountries: z.array(z.string().length(2).toUpperCase()).max(250),
+    kycRequired: z.boolean(),
+    predictionsEnabled: z.boolean(),
+    predictionsBlockedCountries: z.array(z.string().length(2).toUpperCase()).max(250),
+    predictionsIncludedWithSubscription: z.boolean(),
+    predictionsMonthlyUsdCents: z.number().int().min(0).max(1_000_000),
+    predictionsPreviewDelayMinutes: z.number().int().min(0).max(10_080),
+    predictionsSymbols: z
+      .array(
+        z
+          .string()
+          .trim()
+          .toUpperCase()
+          .regex(/^[A-Z0-9._-]{3,15}$/),
+      )
+      .min(1)
+      .max(40),
+    predictionsTimeframes: z.array(z.enum(['M15', 'H1', 'H4', 'D1'])).min(1),
     feePeriodMonths: z
       .number()
       .int()
