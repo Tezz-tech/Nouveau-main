@@ -62,6 +62,10 @@ export function Settings() {
             paymentWindowMinutes: num(f, 'paymentWindowMinutes'),
             feeDueDays: num(f, 'feeDueDays'),
             feePeriodMonths: num(f, 'feePeriodMonths'),
+            botMaxRiskPct: num(f, 'botMaxRiskPct'),
+            aiMonthlyCapUsd: num(f, 'aiMonthlyCapUsd'),
+            aiPriceInPerMillionUsd: num(f, 'aiPriceInPerMillionUsd'),
+            aiPriceOutPerMillionUsd: num(f, 'aiPriceOutPerMillionUsd'),
             regulatorText: f.get('regulatorText'),
             allowedCountries: codes(f.get('allowedCountries')),
             kycRequired: f.get('kycRequired') === 'on',
@@ -98,6 +102,33 @@ export function Settings() {
             <p className="mt-2 text-xs text-gold-400">
               These are set by hand. Fees in a currency not listed here cannot be charged until it
               is added.
+            </p>
+          </Panel>
+          <Panel title="Trading bots and AI">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ['botMaxRiskPct', 'Most any bot may risk per trade (%)', '0.1'],
+                ['aiMonthlyCapUsd', 'AI budget per month (USD)', '1'],
+                ['aiPriceInPerMillionUsd', 'AI price in, per million tokens (USD)', '0.01'],
+                ['aiPriceOutPerMillionUsd', 'AI price out, per million tokens (USD)', '0.01'],
+              ].map(([name, label, step]) => (
+                <label key={name} className="text-sm text-ink-400">
+                  {label}
+                  <input
+                    name={name}
+                    type="number"
+                    step={step}
+                    min="0"
+                    defaultValue={s[name]}
+                    className={field}
+                  />
+                </label>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-gold-400">
+              The AI prices are placeholders until you copy the current ones for your model from
+              Google&apos;s pricing page. They only drive the spend estimate and the monthly cap;
+              when the cap is reached, bots keep trading on their rules alone.
             </p>
           </Panel>
           <Panel title="Billing timing">

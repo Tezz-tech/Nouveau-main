@@ -5,7 +5,9 @@ account directly** (through its own MetaApi connection or an EA); CopyFactory co
 subscribers. **The platform never sends orders, and a bot never touches subscribers' accounts.** The
 bot's only line to Nouveau is the Bot Gateway below.
 
-`scripts/fake-bot.js` is a working example of every call here.
+`scripts/fake-bot.js` is a working example of every call here. The real trading bot (`bots/`)
+also uses the engine endpoints (`/config`, `/bars`, `/signals/claim`, `/signals/:id/finish`)
+described in `docs/BOT_ENGINE.md`.
 
 ## Credentials
 

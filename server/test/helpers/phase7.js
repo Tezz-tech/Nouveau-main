@@ -38,7 +38,12 @@ export async function botClient(admin, { strategyId, symbols = [], name = 'Gold 
     const full = `/api/bot/v1${path}`;
     const signature =
       over.signature ??
-      signRequest(over.secret ?? creds.secret, { timestamp, method, path: full, body: raw });
+      signRequest(over.secret ?? creds.secret, {
+        timestamp,
+        method,
+        path: full.split('?')[0],
+        body: raw,
+      });
     const agent = request(app);
     const start = agent[method.toLowerCase()](full);
     const req = start

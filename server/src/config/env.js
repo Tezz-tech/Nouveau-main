@@ -76,6 +76,13 @@ const schema = z.object({
   DEFAULT_USD_NGN_RATE: z.coerce.number().positive().default(1600),
   BILLING_SCHEDULE_MINUTES: z.coerce.number().int().min(1).default(30),
 
+  // The AI layer: Google Gemini. Mock mode needs no key and gives deterministic, clearly fake answers.
+  AI_MODE: z.enum(['mock', 'live']).default('mock'),
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
+  // Comma-separated RSS/Atom feed URLs whose headlines are shown to the AI as context (optional).
+  NEWS_FEEDS: z.string().default(''),
+
   // Seeding
   SEED_ADMIN_EMAIL: z.string().email().optional(),
   SEED_ADMIN_PASSWORD: z.string().min(10).optional(),
@@ -100,6 +107,10 @@ export function loadEnv(source = process.env) {
       'Invalid environment configuration:\n  METAAPI_TOKEN is required when METAAPI_MODE=live',
     );
   }
+  if (env.AI_MODE === 'live' && !env.GEMINI_API_KEY)
+    throw new Error(
+      'Invalid environment configuration:\n  GEMINI_API_KEY is required when AI_MODE=live',
+    );
   const need = (cond, msg) => {
     if (cond) throw new Error(`Invalid environment configuration:\n  ${msg}`);
   };
@@ -126,6 +137,9 @@ export function loadEnv(source = process.env) {
     ENCRYPTION_KEYS: env.ENCRYPTION_KEYS ?? DEV_ENC_KEYS,
     clientOrigins: env.CLIENT_ORIGINS.split(',').map((s) => s.trim()),
     clientUrl: env.CLIENT_ORIGINS.split(',')[0].trim(),
+    newsFeeds: env.NEWS_FEEDS.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
     payCurrencies: env.NOWPAYMENTS_PAY_CURRENCIES.split(',')
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean),

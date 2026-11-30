@@ -28,6 +28,7 @@ const GROUPS = [
     'Product',
     [
       ['/admin/strategies', 'Strategies'],
+      ['/admin/studio', 'Strategy Studio'],
       ['/admin/bots', 'Bots and kill switches'],
       ['/admin/predictions', 'Predictions'],
     ],

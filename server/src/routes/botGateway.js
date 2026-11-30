@@ -4,6 +4,8 @@ import { idParams } from '@nouveau/shared/trading';
 import { getPrices } from '../integrations/prices/index.js';
 import { AppError } from '../lib/errors.js';
 import { authenticateBot, effectiveControl, recordHeartbeat, logEvent } from '../services/bots.js';
+import { z } from 'zod';
+import { botConfig, claimSignal, finishSignal, recentBars } from '../services/botEngine.js';
 import { publishPrediction, invalidatePrediction } from '../services/predictions.js';
 
 /**
@@ -80,6 +82,57 @@ export function botGatewayRouter() {
     const { reason } = parse(invalidateSchema, req.body);
     const p = await invalidatePrediction(req.bot, id, reason);
     res.json({ id: String(p._id), status: p.status });
+  });
+
+  // ----- the trading engine (docs/BOT_ENGINE.md) -----
+  r.get('/config', async (req, res) => res.json(await botConfig(req.bot)));
+
+  r.get('/bars', async (req, res) => {
+    const q = parse(
+      z.object({
+        symbol: z.string().toUpperCase().max(15),
+        timeframe: z.enum(['M15', 'H1', 'H4']),
+        count: z.coerce.number().int().optional(),
+      }),
+      req.query,
+    );
+    res.json({ bars: await recentBars(q.symbol, q.timeframe, q.count) });
+  });
+
+  const price = z.number().finite().positive();
+  const claimSchema = z
+    .object({
+      barTime: z.number().int().positive(),
+      signal: z
+        .object({
+          direction: z.enum(['buy', 'sell']),
+          entryZone: z.object({ from: price, to: price }),
+          stopLoss: price,
+          takeProfits: z.array(price).min(1).max(3),
+          met: z.array(z.string().max(200)).max(20),
+        })
+        .passthrough(),
+      recentCloses: z.array(z.number().finite()).max(120).optional(),
+    })
+    .strict();
+  r.post('/signals/claim', async (req, res) =>
+    res.json(await claimSignal(req.bot, parse(claimSchema, req.body))),
+  );
+
+  const finishSchema = z
+    .object({
+      action: z.enum(['published', 'ordered', 'order_failed', 'skipped_risk']),
+      prediction: z
+        .string()
+        .regex(/^[a-f0-9]{24}$/i)
+        .optional(),
+      note: z.string().max(300).optional(),
+    })
+    .strict();
+  r.post('/signals/:id/finish', async (req, res) => {
+    const { id } = parse(idParams, req.params);
+    await finishSignal(req.bot, id, parse(finishSchema, req.body));
+    res.json({ ok: true });
   });
 
   return r;

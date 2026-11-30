@@ -11,6 +11,10 @@
 | `REDIS_URL`                | `redis://127.0.0.1:6379`            |                                                                               |
 | `LOG_LEVEL`                | `info`                              | pino level                                                                    |
 | `METAAPI_MODE`             | `mock`                              | `mock` or `live`                                                              |
+| `AI_MODE`                  | `mock`                              | `mock` or `live` (Gemini). `live` requires `GEMINI_API_KEY`                   |
+| `GEMINI_API_KEY`           |                                     | Google AI key (live AI only). Redacted from logs                              |
+| `GEMINI_MODEL`             | `gemini-2.5-flash`                  | Model used for verdicts, drafts and critiques                                 |
+| `NEWS_FEEDS`               |                                     | Comma-separated RSS/Atom URLs whose headlines are shown to the AI (optional)  |
 | `PAYSTACK_MODE`            | `mock`                              | `mock` or `live`                                                              |
 | `NOWPAYMENTS_MODE`         | `mock`                              | `mock` or `live`                                                              |
 | `JWT_ACCESS_SECRET`        | dev fallback                        | 32+ chars. **Required in production.**                                        |

@@ -38,6 +38,8 @@ export function publicBot(b, extra = {}) {
     strategy: b.strategy ? String(b.strategy._id ?? b.strategy) : null,
     strategyName: b.strategy?.name,
     enabled: b.enabled,
+    mode: b.mode ?? 'paper',
+    strategyDef: b.strategyDef ? String(b.strategyDef._id ?? b.strategyDef) : null,
     symbols: b.symbols,
     status: b.status,
     version: b.version,

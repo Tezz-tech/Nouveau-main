@@ -20,6 +20,15 @@ const schema = new mongoose.Schema(
     enabled: { type: Boolean, default: true },
     /** Which symbols this bot may publish predictions for. Empty means the platform's list. */
     symbols: { type: [String], default: [] },
+    /** The approved trading rules this bot follows (see StrategyDef). */
+    strategyDef: { type: mongoose.Schema.Types.ObjectId, ref: 'StrategyDef' },
+    /**
+     * paper: publishes predictions only, places no orders.
+     * demo / live: also places orders on the master account. Changing it needs a typed confirmation.
+     */
+    mode: { type: String, enum: ['paper', 'demo', 'live'], default: 'paper' },
+    modeChangedAt: Date,
+    modeChangedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     status: { type: String, enum: ['online', 'degraded', 'offline'], default: 'offline' },
     version: String,
     lastHeartbeatAt: Date,

@@ -1,9 +1,11 @@
 import { createRequire } from 'node:module';
 
 const MIN = 60_000;
+/** Our timeframe names to the ones MetaApi's historical candles accept (checked against the SDK docs). */
+const METAAPI_TF = { M15: '15m', H1: '1h', H4: '4h' };
 
 /**
- * Live price feed: 1-minute candles read through a master account's MetaApi connection.
+ * Live price feed: candles read through a master account's MetaApi connection.
  * `MetatraderAccount.getHistoricalCandles(symbol, timeframe, startTime, limit)` was checked
  * against the installed SDK (metaapi.cloud-sdk). It loads BACKWARDS from `startTime`, at most
  * 1000 candles a call, so we page back from the end of the range until we pass its start.
@@ -20,25 +22,33 @@ export function createLivePrices({ token, getAccountId, sdk }) {
     return api.metatraderAccountApi.getAccount(id);
   }
 
+  async function page(symbol, tf, fromMs, toMs, maxPages) {
+    const acc = await account();
+    const out = new Map();
+    let cursor = new Date(toMs);
+    for (let p = 0; p < maxPages; p++) {
+      const got = await acc.getHistoricalCandles(symbol, tf, cursor, 1000);
+      if (!got?.length) break;
+      for (const c of got) {
+        const t = new Date(c.time).getTime();
+        if (t >= fromMs && t < toMs)
+          out.set(t, { t, open: c.open, high: c.high, low: c.low, close: c.close });
+      }
+      const oldest = Math.min(...got.map((c) => new Date(c.time).getTime()));
+      if (oldest <= fromMs || got.length < 1000) break;
+      cursor = new Date(oldest - 1);
+    }
+    return [...out.values()].sort((a, b) => a.t - b.t);
+  }
+
   return {
     kind: 'live',
-    async candles(symbol, fromMs, toMs) {
-      const acc = await account();
-      const out = new Map();
-      let cursor = new Date(toMs);
-      for (let page = 0; page < 20; page++) {
-        const got = await acc.getHistoricalCandles(symbol, '1m', cursor, 1000);
-        if (!got?.length) break;
-        for (const c of got) {
-          const t = new Date(c.time).getTime();
-          if (t >= fromMs && t < toMs)
-            out.set(t, { t, open: c.open, high: c.high, low: c.low, close: c.close });
-        }
-        const oldest = Math.min(...got.map((c) => new Date(c.time).getTime()));
-        if (oldest <= fromMs || got.length < 1000) break;
-        cursor = new Date(oldest - 1);
-      }
-      return [...out.values()].sort((a, b) => a.t - b.t);
+    candles: (symbol, fromMs, toMs) => page(symbol, '1m', fromMs, toMs, 20),
+    /** Bars at a strategy timeframe, straight from the broker (no rebuilding from minutes). */
+    bars: (symbol, timeframe, fromMs, toMs) => {
+      const tf = METAAPI_TF[timeframe];
+      if (!tf) throw new Error(`Unknown timeframe ${timeframe}`);
+      return page(symbol, tf, fromMs, toMs, 10);
     },
     async latest(symbols, now = Date.now()) {
       const out = {};

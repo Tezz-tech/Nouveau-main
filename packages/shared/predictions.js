@@ -135,7 +135,7 @@ export function resultAt(p, at) {
  * @param {{t: number, open: number, high: number, low: number, close: number}[]} candles
  * @param {Date} now
  */
-export function advancePrediction(p, candles, now = new Date()) {
+export function advancePrediction(p, candles, now = new Date(), { candleMs = MIN } = {}) {
   let { status } = p;
   let triggeredAt = p.triggeredAt ? new Date(p.triggeredAt) : null;
   let reached = p.reached ?? 0;
@@ -151,8 +151,8 @@ export function advancePrediction(p, candles, now = new Date()) {
 
   for (const c of candles) {
     if (c.t < from || c.t >= until) continue;
-    if (lastEvaluatedAt && c.t + MIN <= lastEvaluatedAt.getTime()) continue; // already graded
-    lastEvaluatedAt = new Date(c.t + MIN);
+    if (lastEvaluatedAt && c.t + candleMs <= lastEvaluatedAt.getTime()) continue; // already graded
+    lastEvaluatedAt = new Date(c.t + candleMs);
     lastClose = c.close;
     const slHit = buy ? c.low <= p.stopLoss : c.high >= p.stopLoss;
 

@@ -34,7 +34,8 @@
     "qrcode": "^1.5.4",
     "rate-limit-redis": "^6.0.2",
     "socket.io": "^4.8.4",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@google/genai": "^1.0.0"
   },
   "devDependencies": {
     "mongodb-memory-server": "^11.4.0",

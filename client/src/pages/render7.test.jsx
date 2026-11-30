@@ -33,6 +33,8 @@ import { Settings, Content, Audit } from './admin/System.jsx';
 import { Fees } from './admin/Money.jsx';
 import Review from './admin/Review.jsx';
 import { Strategies } from './admin/Catalog.jsx';
+import Studio, { Editor, BacktestView } from './admin/Studio.jsx';
+import { defaultStrategy, CONDITION_TYPES, describeStrategy } from '@nouveau/shared/strategy';
 
 /**
  * Smoke tests for the predictions and admin screens: each renders from realistic data without
@@ -480,4 +482,110 @@ describe('accessibility (automated)', () => {
     // Print what is wrong, with a snippet of the markup, so a failure is easy to fix.
     expect(found, JSON.stringify(found, null, 2)).toEqual([]);
   }, 60_000);
+});
+
+describe('strategy studio', () => {
+  const meta = {
+    symbols: ['XAUUSD', 'EURUSD'],
+    timeframes: ['M15', 'H1', 'H4'],
+    maxRiskPct: 1,
+    conditions: CONDITION_TYPES,
+    template: defaultStrategy(),
+  };
+  const result = {
+    symbol: 'XAUUSD',
+    timeframe: 'H1',
+    bars: 2000,
+    source: 'mock',
+    costPips: 3,
+    trades: 12,
+    winRatePct: 58.3,
+    avgR: 0.4,
+    profitFactor: 1.6,
+    maxDrawdownPct: 4.2,
+    longestLosingRun: 3,
+    outOfSample: { trades: 4, avgR: 0.1 },
+    curve: [
+      { t: 1, v: 10000 },
+      { t: 2, v: 10100 },
+      { t: 3, v: 10050 },
+    ],
+    warnings: [
+      'Only 12 trades. Fewer than about 30 cannot tell luck from skill; test a longer period.',
+    ],
+  };
+
+  it('lists strategies and says Every bot starts in paper mode', () => {
+    const def = defaultStrategy();
+    const html = render(<Studio />, {
+      [K('admin', 'studio', 'meta')]: meta,
+      [K('admin', 'studio', 'defs')]: {
+        defs: [
+          {
+            id: 'd1',
+            name: 'Gold pullback',
+            symbol: 'XAUUSD',
+            timeframe: 'H1',
+            revision: 2,
+            status: 'approved',
+            def,
+          },
+        ],
+      },
+      [K('admin', 'bots')]: {
+        bots: [{ id: 'b1', name: 'Gold bot', mode: 'paper', strategyDef: 'd1', status: 'online' }],
+        global: { mode: 'normal' },
+      },
+    });
+    expect(html).toContain('Gold pullback');
+    expect(html).toContain('Every bot starts in paper mode');
+    expect(html).toContain('Places no orders');
+    expect(html).toContain('Switch to demo');
+  });
+
+  it('only a super admin can switch a bot to demo or live', () => {
+    const data = {
+      [K('admin', 'studio', 'meta')]: meta,
+      [K('admin', 'studio', 'defs')]: { defs: [] },
+      [K('admin', 'bots')]: { bots: [{ id: 'b1', name: 'Gold bot', mode: 'paper' }], global: {} },
+    };
+    expect(render(<Studio />, data, { role: 'admin' })).not.toContain('Switch to live');
+    expect(render(<Studio />, data, { role: 'admin' })).toContain('Only a super admin');
+  });
+
+  it('the editor shows rules, the AI limits, an honest test result and its warnings', () => {
+    const def = defaultStrategy();
+    const html = render(
+      <Editor
+        meta={meta}
+        initial={{
+          id: 'd1',
+          def,
+          status: 'draft',
+          revision: 1,
+          summary: describeStrategy(def),
+          backtest: { summary: result },
+          backtestCurrent: true,
+        }}
+      />,
+      {},
+    );
+    expect(html).toContain('Buy when');
+    expect(html).toContain('Sell when');
+    expect(html).toContain('can never open a trade the rules did not fire');
+    expect(html).toContain('What these rules say, in words');
+    expect(html).toContain('Fewer than about 30');
+    expect(html).toContain('Past results do not predict future ones');
+    expect(html).toContain('Approve for bots');
+  });
+
+  it('a test on simulated prices says so, and an empty result renders nothing', () => {
+    expect(
+      render(
+        <BacktestView result={{ ...result, warnings: ['This ran on simulated prices'] }} />,
+        {},
+      ),
+    ).toContain('simulated prices');
+    expect(render(<BacktestView result={null} />, {})).toBe('');
+  });
 });

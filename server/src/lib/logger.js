@@ -17,6 +17,8 @@ export const REDACT_PATHS = [
   '*.authorization_code',
   '*.authorizationCode',
   '*.authorizationCodeEnc',
+  '*.GEMINI_API_KEY',
+  '*.geminiApiKey',
   '*.signingSecret',
   '*.signingSecretEnc',
   '*.keyHash',

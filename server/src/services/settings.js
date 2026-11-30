@@ -25,6 +25,16 @@ export const DEFAULTS = {
    * placeholders: a super admin should set them before the first fee run. NGN is derived from
    * usdNgnRate, and an account currency not listed here cannot be charged until it is added.
    */
+  /** The most any bot strategy may risk per trade, as a percentage of the master account. */
+  botMaxRiskPct: 1,
+  /** AI: the most to spend in a calendar month (USD), after which bots run on their rules alone. */
+  aiMonthlyCapUsd: 20,
+  /**
+   * AI prices per million tokens (USD). PLACEHOLDERS: set these from Google's pricing page for the
+   * model in use. They only drive the spend estimate and the cap.
+   */
+  aiPriceInPerMillionUsd: 0.3,
+  aiPriceOutPerMillionUsd: 2.5,
   /** Footer text with registration numbers, so it can change without a deploy. */
   regulatorText: '',
   /** Only super admins and the sign-in, health and webhook routes work while this is on. */
