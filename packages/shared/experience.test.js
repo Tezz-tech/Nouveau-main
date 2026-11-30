@@ -7,9 +7,8 @@ import {
   presetRisk,
   presetFor,
   convertMinor,
-  riskAnswersSchema,
-  profilePatchSchema,
 } from './experience.js';
+import { riskAnswersSchema, profilePatchSchema } from './experience-schemas.js';
 
 const answers = (n) => Object.fromEntries(RISK_QUESTIONS.map((q) => [q.id, n]));
 const strat = (slug, riskLevel, profitFactor = 1.5) => ({

@@ -47,7 +47,7 @@ export function createApp(opts = {}) {
   app.use('/api/webhooks', webhooksRouter());
   // The bot gateway signs the exact bytes it sends, and identity documents are large: both bring
   // their own body parsers, so they come before the general one.
-  app.use('/api/bot/v1', botGatewayRouter());
+  app.use('/api/bot/v1', limiters.global, botGatewayRouter());
   app.use('/api/kyc', kycRouter(limiters));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());

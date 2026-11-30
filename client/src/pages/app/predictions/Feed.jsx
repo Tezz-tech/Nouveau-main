@@ -10,6 +10,7 @@ import Markdown from '../../../components/ui/Markdown.jsx';
 import CryptoPanel from '../../../components/CryptoPanel.jsx';
 import { PredictionCard, PredictionNote } from '../../../components/app/predictions.jsx';
 import disclaimer from '../../../content/legal/predictions-disclaimer.md?raw';
+import { useContent } from '../../../lib/policy.js';
 
 const field =
   'mt-1 min-h-10 w-full rounded-md border border-navy-700 bg-navy-800 px-3 text-sm text-ink-100 focus:border-gold-500 focus:outline-none';
@@ -17,6 +18,7 @@ const field =
 /** Pro users must accept the predictions disclaimer (a separate, versioned document) first. */
 function DisclaimerGate({ version }) {
   const qc = useQueryClient();
+  const text = useContent('predictions-disclaimer', disclaimer);
   const [ok, setOk] = useState(false);
   const accept = useMutation({
     mutationFn: () => post('/predictions/disclaimer', { doc: 'predictions', version }),
@@ -31,7 +33,7 @@ function DisclaimerGate({ version }) {
         aria-label="Predictions disclaimer"
         className="max-h-96 overflow-y-auto rounded-xl border border-navy-700 bg-navy-900 p-5 text-sm"
       >
-        <Markdown source={disclaimer} />
+        <Markdown source={text} />
       </div>
       <label className="flex min-h-11 items-start gap-3 text-sm text-ink-100">
         <input

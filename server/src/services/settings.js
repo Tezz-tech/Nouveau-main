@@ -31,6 +31,11 @@ export const DEFAULTS = {
   maintenanceMode: false,
   /** Countries that may sign up. Empty means everyone. Enforced in Phase 8. */
   allowedCountries: [],
+  /**
+   * What to do with strategies above a low-tolerance customer's comfort (risk level 3 and up):
+   * 'warn' shows a warning, 'hide' hides them and refuses the subscription, 'off' does nothing.
+   */
+  riskToleranceMode: 'warn',
   /** When true, a user must pass identity review before subscribing. */
   kycRequired: false,
   /** Predictions: the master switch, countries it is off in, and who may see them in full. */

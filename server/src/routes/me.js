@@ -7,10 +7,12 @@ import {
   deleteAccountSchema,
   activityQuerySchema,
   summaryQuerySchema,
-} from '@nouveau/shared/experience';
+} from '@nouveau/shared/experience-schemas';
 import { authenticate } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { User } from '../models/User.js';
+import { AppError } from '../lib/errors.js';
+import { exportData, exportTradesCsv, exportFeesCsv } from '../services/exportData.js';
 import {
   publicMe,
   updateProfile,
@@ -32,23 +34,23 @@ export function meRouter(limiters) {
   r.use(authenticate);
   const load = (req) => User.findById(req.user.id);
 
-  r.get('/', async (req, res) => res.json({ user: publicMe(await load(req)) }));
+  r.get('/', async (req, res) => res.json({ user: await publicMe(await load(req)) }));
 
   r.patch('/', validate({ body: profilePatchSchema }), async (req, res) => {
-    res.json({ user: publicMe(await updateProfile(req.user.id, req.body, req)) });
+    res.json({ user: await publicMe(await updateProfile(req.user.id, req.body, req)) });
   });
 
   r.get('/onboarding', async (req, res) => {
-    res.json({ user: publicMe(await load(req)), questions: riskQuestions() });
+    res.json({ user: await publicMe(await load(req)), questions: riskQuestions() });
   });
   r.patch('/onboarding', validate({ body: onboardingPatchSchema }), async (req, res) => {
-    res.json({ user: publicMe(await patchOnboarding(req.user.id, req.body, req)) });
+    res.json({ user: await publicMe(await patchOnboarding(req.user.id, req.body, req)) });
   });
   r.post('/risk-profile', validate({ body: riskAnswersSchema }), async (req, res) => {
-    res.json({ user: publicMe(await saveRiskProfile(req.user.id, req.body.answers, req)) });
+    res.json({ user: await publicMe(await saveRiskProfile(req.user.id, req.body.answers, req)) });
   });
   r.post('/disclosures', validate({ body: acceptDisclosureSchema }), async (req, res) => {
-    res.json({ user: publicMe(await acceptDisclosure(req.user.id, req.body, req)) });
+    res.json({ user: await publicMe(await acceptDisclosure(req.user.id, req.body, req)) });
   });
 
   r.get('/summary', validate({ query: summaryQuerySchema }), async (req, res) => {
@@ -61,6 +63,36 @@ export function meRouter(limiters) {
     res.json({ strategies: await getAnalytics(await load(req)) });
   });
   r.get('/referrals', async (req, res) => res.json(await getReferrals(await load(req))));
+
+  // Download your data: everything as JSON, and trades and fee statements as spreadsheets.
+  const download = (res, name, type, body) => {
+    if (res.req.user.impersonatedBy)
+      throw new AppError(
+        403,
+        'read_only',
+        'Downloads are not available while viewing as a customer.',
+      );
+    res.set({
+      'Content-Type': `${type}; charset=utf-8`,
+      'Content-Disposition': `attachment; filename="${name}"`,
+      'Cache-Control': 'no-store',
+    });
+    res.send(body);
+  };
+  r.get('/export/data.json', limiters.sensitive, async (req, res) =>
+    download(
+      res,
+      'nouveau-my-data.json',
+      'application/json',
+      JSON.stringify(await exportData(req.user.id, req), null, 2),
+    ),
+  );
+  r.get('/export/trades.csv', limiters.sensitive, async (req, res) =>
+    download(res, 'nouveau-trades.csv', 'text/csv', await exportTradesCsv(req.user.id)),
+  );
+  r.get('/export/fees.csv', limiters.sensitive, async (req, res) =>
+    download(res, 'nouveau-fee-statements.csv', 'text/csv', await exportFeesCsv(req.user.id)),
+  );
 
   r.post(
     '/delete',

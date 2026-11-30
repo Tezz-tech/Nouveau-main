@@ -1,0 +1,123 @@
+/**
+ * Launch checks on the parsed environment. Pure: give it an `env` and it returns findings, so it
+ * can be tested and run in CI against a staging config. A `fail` is something that would make the
+ * platform unsafe or broken in production; a `warn` is something you should have decided on.
+ * `npm run preflight -w server` runs it against the real environment and also pings the database.
+ * @param {Record<string, any>} env the parsed config (see config/env.js)
+ * @returns {{level: 'ok'|'warn'|'fail', check: string, message: string}[]}
+ */
+export function preflight(env) {
+  const out = [];
+  const add = (level, check, message) => out.push({ level, check, message });
+  const local = (u) => /(^|\/\/)(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])([:/]|$)/.test(u ?? '');
+  const https = (u) => /^https:\/\//.test(u ?? '');
+
+  env.NODE_ENV === 'production'
+    ? add('ok', 'NODE_ENV', 'Running in production mode.')
+    : add('fail', 'NODE_ENV', `NODE_ENV is "${env.NODE_ENV}". Set it to production.`);
+
+  // Secrets that must not be the public development fallbacks.
+  const devJwt = env.JWT_ACCESS_SECRET?.startsWith('dev-only');
+  devJwt || !env.JWT_ACCESS_SECRET
+    ? add(
+        'fail',
+        'JWT_ACCESS_SECRET',
+        'Missing or the public development value. Generate 48+ random bytes.',
+      )
+    : add('ok', 'JWT_ACCESS_SECRET', 'Set.');
+  env.ENCRYPTION_KEYS?.includes('bm91dmVhdS1kZXYtb25seS1rZXk')
+    ? add(
+        'fail',
+        'ENCRYPTION_KEYS',
+        'This is the public development key. Generate a new 32-byte key.',
+      )
+    : add(
+        'ok',
+        'ENCRYPTION_KEYS',
+        'Set. Keep a copy somewhere safe: losing it makes saved cards and 2FA unreadable.',
+      );
+
+  // Where things live.
+  const origins = env.clientOrigins ?? [];
+  origins.length && origins.every((o) => https(o) && !local(o))
+    ? add('ok', 'CLIENT_ORIGINS', 'All HTTPS and public.')
+    : add(
+        'fail',
+        'CLIENT_ORIGINS',
+        'Every origin must be an https:// address (no localhost). It is also the CORS allowlist.',
+      );
+  https(env.API_PUBLIC_URL)
+    ? add('ok', 'API_PUBLIC_URL', 'HTTPS.')
+    : add('fail', 'API_PUBLIC_URL', 'Required, https://. Payment providers send webhooks here.');
+  local(env.MONGODB_URI)
+    ? add('fail', 'MONGODB_URI', 'Points at a local database. Use MongoDB Atlas (a replica set).')
+    : add('ok', 'MONGODB_URI', 'Not local.');
+  env.queueMode === 'bullmq' && !local(env.REDIS_URL)
+    ? add('ok', 'REDIS_URL', 'Managed Redis with the BullMQ queue.')
+    : add('fail', 'REDIS_URL', 'Needs a managed Redis (not local), and QUEUE_MODE must be bullmq.');
+
+  // Cookies.
+  env.COOKIE_SAMESITE === 'none'
+    ? add(
+        'warn',
+        'COOKIE_SAMESITE',
+        'none works across sites but is the weakest. Prefer serving /api from the same domain (see docs/DEPLOY.md).',
+      )
+    : add('ok', 'COOKIE_SAMESITE', `${env.COOKIE_SAMESITE}.`);
+
+  // Integrations: staged launches are fine, but say what is not live.
+  for (const [name, mode] of [
+    ['METAAPI_MODE', env.METAAPI_MODE],
+    ['PAYSTACK_MODE', env.PAYSTACK_MODE],
+    ['NOWPAYMENTS_MODE', env.NOWPAYMENTS_MODE],
+  ])
+    mode === 'live'
+      ? add('ok', name, 'live.')
+      : add(
+          'warn',
+          name,
+          'mock. Nothing real will be copied or charged. Fine for staging, not for launch.',
+        );
+  if (env.PAYSTACK_MODE === 'live' && /^sk_test_/.test(env.PAYSTACK_SECRET_KEY ?? ''))
+    add('warn', 'PAYSTACK_SECRET_KEY', 'This is a test key. Real cards will not be charged.');
+  if (env.NOWPAYMENTS_MODE === 'live' && env.NOWPAYMENTS_SANDBOX)
+    add('warn', 'NOWPAYMENTS_SANDBOX', 'Sandbox is on. Real crypto will not be taken.');
+
+  // Mail.
+  env.MAIL_MODE === 'smtp' && env.SMTP_URL
+    ? add('ok', 'MAIL_MODE', 'SMTP configured.')
+    : add(
+        'fail',
+        'MAIL_MODE',
+        'Email goes to the console. Verification, resets and fee notices will never arrive.',
+      );
+  /nouveau\.local/.test(env.MAIL_FROM ?? '')
+    ? add('fail', 'MAIL_FROM', 'Still the placeholder sender. Use an address on your own domain.')
+    : add('ok', 'MAIL_FROM', 'Set.');
+
+  // Operations.
+  env.LOG_LEVEL === 'debug' || env.LOG_LEVEL === 'trace'
+    ? add('warn', 'LOG_LEVEL', 'Verbose logging in production is noisy and slower.')
+    : add('ok', 'LOG_LEVEL', env.LOG_LEVEL);
+  env.METAAPI_COST_PER_ACCOUNT_USD > 0
+    ? add('ok', 'METAAPI_COST_PER_ACCOUNT_USD', 'Set, so the admin cost estimate works.')
+    : add(
+        'warn',
+        'METAAPI_COST_PER_ACCOUNT_USD',
+        'Not set: the admin MetaApi cost figure will read "not set".',
+      );
+  env.SEED_ADMIN_PASSWORD
+    ? add(
+        'warn',
+        'SEED_ADMIN_PASSWORD',
+        'Still set in the environment. Remove it after creating the first admin.',
+      )
+    : add('ok', 'SEED_ADMIN_PASSWORD', 'Not set.');
+  return out;
+}
+
+export const summarise = (findings) => ({
+  fail: findings.filter((f) => f.level === 'fail').length,
+  warn: findings.filter((f) => f.level === 'warn').length,
+  ok: findings.filter((f) => f.level === 'ok').length,
+});

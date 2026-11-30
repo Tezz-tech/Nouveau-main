@@ -4,6 +4,13 @@
  * second use of the same refresh token as theft and ends the session, so concurrent 401s must
  * share one refresh call.
  */
+/**
+ * Where the API is. Empty means the same site (a proxy or rewrite sends /api to the server, which
+ * keeps the sign-in cookie first-party). Set VITE_API_URL only if the API is on another domain.
+ */
+const BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+export const apiUrl = (path) => `${BASE}/api${path}`;
+
 let accessToken = null;
 let refreshing = null;
 const listeners = new Set();
@@ -36,7 +43,7 @@ export class ApiError extends Error {
 }
 
 async function raw(method, path, body, token) {
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(apiUrl(path), {
     method,
     credentials: 'include',
     headers: {
@@ -85,6 +92,24 @@ export async function api(method, path, body) {
     }
     throw err;
   }
+}
+
+/** Download a file the API generates (CSV, JSON) with the signed-in token. */
+export async function download(path, filename) {
+  const res = await fetch(apiUrl(path), {
+    credentials: 'include',
+    headers: getAccessToken() ? { Authorization: `Bearer ${getAccessToken()}` } : {},
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new ApiError(res.status, body);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export const get = (p) => api('GET', p);

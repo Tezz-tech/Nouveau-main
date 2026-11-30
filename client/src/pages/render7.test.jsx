@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
+import { createRecorder } from '../test/a11y.js';
 import { StaticRouter } from 'react-router-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Routes, Route } from 'react-router-dom';
@@ -86,7 +87,7 @@ function render(element, data, { path = '/', route = '/', role = 'super_admin' }
   useAuth.setState({ user: { role, email: 'a@b.co' }, status: 'in' });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   for (const [k, v] of Object.entries(data)) qc.setQueryData(JSON.parse(k), v);
-  return renderToString(
+  const html = renderToString(
     <QueryClientProvider client={qc}>
       <StaticRouter location={path}>
         <Routes>
@@ -95,8 +96,12 @@ function render(element, data, { path = '/', route = '/', role = 'super_admin' }
       </StaticRouter>
     </QueryClientProvider>,
   ).replaceAll('<!-- -->', '');
+  recorder.note(expect.getState().currentTestName, html);
+  return html;
 }
 const K = (...k) => JSON.stringify(k);
+
+const recorder = createRecorder();
 
 describe('predictions (Pro)', () => {
   it('asks for the disclaimer before showing anything', () => {
@@ -466,4 +471,13 @@ describe('admin screens', () => {
   ])('%s renders its rows', (_n, el, data, text) => {
     expect(render(el, data)).toContain(text);
   });
+});
+
+describe('accessibility (automated)', () => {
+  it('no screen rendered above has an axe violation', async () => {
+    expect(recorder.count()).toBeGreaterThan(5);
+    const found = await recorder.violations();
+    // Print what is wrong, with a snippet of the markup, so a failure is easy to fix.
+    expect(found, JSON.stringify(found, null, 2)).toEqual([]);
+  }, 60_000);
 });

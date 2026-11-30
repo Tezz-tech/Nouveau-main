@@ -1,5 +1,6 @@
 import { PLAN_DAYS as PERIOD_DAYS } from '@nouveau/shared/payments';
-import { CURRENT_DISCLOSURES } from '@nouveau/shared/experience';
+import { MAX_RISK_LEVEL } from '@nouveau/shared/experience';
+import { currentVersions } from './disclosures.js';
 import { AppError } from '../lib/errors.js';
 import { getMetaApi } from '../integrations/metaapi/index.js';
 import { userFacing } from '../integrations/metaapi/errors.js';
@@ -146,15 +147,29 @@ export async function createSubscription(
     );
   }
 
-  const { acceptances, kycStatus } = await User.findById(user._id).select('acceptances kycStatus');
+  const { acceptances, kycStatus, onboarding } = await User.findById(user._id).select(
+    'acceptances kycStatus onboarding.riskResult',
+  );
   if ((await getSettings()).kycRequired && kycStatus !== 'verified')
     throw new AppError(
       409,
       'kyc_required',
       'We need to verify your identity before you can subscribe. You can do it from your profile.',
     );
+  // A customer who said they are not comfortable with big swings is not sold a bold strategy
+  // when the operator has chosen to hide those.
+  if (
+    (await getSettings()).riskToleranceMode === 'hide' &&
+    onboarding?.riskResult &&
+    strategy.riskLevel > (MAX_RISK_LEVEL[onboarding.riskResult] ?? 5)
+  )
+    throw new AppError(
+      409,
+      'strategy_too_risky',
+      'This strategy is riskier than you said you are comfortable with. Retake the risk questions if that has changed.',
+    );
   const accepted = acceptances?.find((a) => a.doc === 'risk');
-  if (accepted?.version !== CURRENT_DISCLOSURES.risk)
+  if (accepted?.version !== (await currentVersions()).risk)
     throw new AppError(
       409,
       'disclosure_required',

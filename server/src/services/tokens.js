@@ -10,12 +10,16 @@ import { audit } from './audit.js';
 const DAY = 86_400_000;
 
 /** Short-lived access token. `sid` is the session (refresh family); `mfa` means TOTP was used. */
-export function signAccessToken(user, { sid, mfa }) {
-  return jwt.sign({ role: user.role, sid, mfa: !!mfa }, env.JWT_ACCESS_SECRET, {
-    subject: String(user._id ?? user.id),
-    expiresIn: env.ACCESS_TOKEN_TTL_SECONDS,
-    algorithm: 'HS256',
-  });
+export function signAccessToken(user, { sid, mfa, mfaAt }) {
+  return jwt.sign(
+    { role: user.role, sid, mfa: !!mfa, ...(mfa && { mfaAt: mfaAt ?? Date.now() }) },
+    env.JWT_ACCESS_SECRET,
+    {
+      subject: String(user._id ?? user.id),
+      expiresIn: env.ACCESS_TOKEN_TTL_SECONDS,
+      algorithm: 'HS256',
+    },
+  );
 }
 
 /**
@@ -45,7 +49,7 @@ export function verifyAccessToken(token) {
 const meta = (req) => ({ userAgent: req?.get?.('user-agent')?.slice(0, 300), ip: req?.ip });
 
 /** Start a new session (new family) or continue one (rotation passes `family`). */
-export async function issueSession(user, { mfa = false, family = randomUUID(), req } = {}) {
+export async function issueSession(user, { mfa = false, mfaAt, family = randomUUID(), req } = {}) {
   const refreshToken = randomToken(48);
   const expiresAt = new Date(Date.now() + env.REFRESH_TOKEN_TTL_DAYS * DAY);
   await RefreshToken.create({
@@ -53,11 +57,12 @@ export async function issueSession(user, { mfa = false, family = randomUUID(), r
     family,
     tokenHash: sha256(refreshToken),
     mfa,
+    ...(mfa && { mfaAt: mfaAt ?? new Date() }),
     expiresAt,
     ...meta(req),
   });
   return {
-    accessToken: signAccessToken(user, { sid: family, mfa }),
+    accessToken: signAccessToken(user, { sid: family, mfa, mfaAt: mfaAt?.getTime?.() ?? mfaAt }),
     refreshToken,
     expiresAt,
     family,
@@ -93,7 +98,10 @@ export async function rotateSession(rawToken, req, loadUser) {
     await revokeFamily(row.family);
     throw fail();
   }
-  return { user, ...(await issueSession(user, { mfa: row.mfa, family: row.family, req })) };
+  return {
+    user,
+    ...(await issueSession(user, { mfa: row.mfa, mfaAt: row.mfaAt, family: row.family, req })),
+  };
 }
 
 export const revokeFamily = (family) =>

@@ -133,7 +133,15 @@ export default function AdminLayout() {
   const { status, user, init } = useAuth();
   const [client] = useState(
     () =>
-      new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } }),
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            retry: 1,
+            refetchOnWindowFocus: false,
+            throwOnError: (e) => !e.status || e.status >= 500,
+          },
+        },
+      }),
   );
   useEffect(() => {
     if (status === 'loading') init();

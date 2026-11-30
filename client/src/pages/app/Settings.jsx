@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { get, post, patch, del, setAccessToken } from '../../lib/api.js';
+import { get, post, patch, del, download, setAccessToken } from '../../lib/api.js';
 import { useAuth } from '../../store/auth.js';
 import { disconnectSocket } from '../../lib/socket.js';
 import { useMe } from '../../lib/me.js';
@@ -386,6 +386,47 @@ function Sessions() {
   );
 }
 
+/** Everything we hold, and the trade and fee history as spreadsheets. */
+function YourData() {
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const files = [
+    ['data.json', 'nouveau-my-data.json', 'Everything (JSON)'],
+    ['trades.csv', 'nouveau-trades.csv', 'Trades (spreadsheet)'],
+    ['fees.csv', 'nouveau-fee-statements.csv', 'Fee statements (spreadsheet)'],
+  ];
+  return (
+    <Section
+      title="Your data"
+      hint="Download what we hold about you. Passwords, tokens and your identity documents are never included."
+    >
+      <div className="flex flex-wrap gap-3">
+        {files.map(([path, name, label]) => (
+          <Button
+            key={path}
+            variant="secondary"
+            loading={busy === path}
+            onClick={async () => {
+              setBusy(path);
+              setError('');
+              try {
+                await download(`/me/export/${path}`, name);
+              } catch (e) {
+                setError(e.message);
+              } finally {
+                setBusy('');
+              }
+            }}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      <Err error={error ? { message: error } : null} />
+    </Section>
+  );
+}
+
 function DeleteAccount() {
   const navigate = useNavigate();
   const { logout } = useAuth();
@@ -464,6 +505,7 @@ export default function Settings() {
         <h3 className="pt-2 text-sm text-ink-100">Where you are signed in</h3>
         <Sessions />
       </Section>
+      <YourData />
       <DeleteAccount />
     </div>
   );

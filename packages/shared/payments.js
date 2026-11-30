@@ -74,6 +74,7 @@ export const settingsPatchSchema = z
     maintenanceMode: z.boolean(),
     allowedCountries: z.array(z.string().length(2).toUpperCase()).max(250),
     kycRequired: z.boolean(),
+    riskToleranceMode: z.enum(['off', 'warn', 'hide']),
     predictionsEnabled: z.boolean(),
     predictionsBlockedCountries: z.array(z.string().length(2).toUpperCase()).max(250),
     predictionsIncludedWithSubscription: z.boolean(),

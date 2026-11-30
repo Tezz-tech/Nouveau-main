@@ -6,3 +6,6 @@ coverage
 *.log
 .DS_Store
 dist-ssr
+e2e/screenshots/
+test-results/
+playwright-report/

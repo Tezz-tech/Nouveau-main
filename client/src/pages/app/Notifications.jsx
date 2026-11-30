@@ -60,10 +60,13 @@ export default function Notifications() {
               <div className="min-w-0">
                 <p className={n.read ? 'text-ink-400' : 'text-ink-100'}>
                   {!n.read && (
-                    <span
-                      aria-label="Unread"
-                      className="mr-2 inline-block h-2 w-2 rounded-full bg-gold-500"
-                    />
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="mr-2 inline-block h-2 w-2 rounded-full bg-gold-500"
+                      />
+                      <span className="sr-only">Unread: </span>
+                    </>
                   )}
                   {n.title}
                 </p>

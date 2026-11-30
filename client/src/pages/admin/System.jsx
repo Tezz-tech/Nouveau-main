@@ -226,6 +226,7 @@ const DOCS = [
   ['privacy', 'Privacy policy'],
   ['refunds', 'Refund policy'],
   ['risk-disclosure', 'Risk disclosure'],
+  ['predictions-disclaimer', 'Predictions disclaimer'],
 ];
 
 export function Content() {

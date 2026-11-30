@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import Button from '../../components/ui/Button.jsx';
 import { useAuth } from '../../store/auth.js';
+import { COUNTRIES } from '../../content/countries.js';
+import { apiUrl } from '../../lib/api.js';
 
 const field =
   'mt-1 min-h-11 w-full rounded-md border border-navy-700 bg-navy-800 px-3 text-ink-100 placeholder:text-ink-400 focus:border-gold-500 focus:outline-none';
@@ -32,6 +34,7 @@ export function Login() {
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [needsCode, setNeedsCode] = useState(false);
+  const [useRecovery, setUseRecovery] = useState(false);
   const [busy, setBusy] = useState(false);
   if (status === 'in') return <Navigate to="/app/accounts" replace />;
 
@@ -45,11 +48,13 @@ export function Login() {
         email: f.get('email'),
         password: f.get('password'),
         ...(f.get('totp') ? { totp: f.get('totp') } : {}),
+        ...(f.get('recoveryCode') ? { recoveryCode: f.get('recoveryCode') } : {}),
       });
       navigate(
         ['admin', 'super_admin'].includes(useAuth.getState().user?.role) ? '/admin' : '/app',
       );
     } catch (err) {
+      if (err.code === 'country_blocked') return navigate('/not-available');
       if (err.code === 'two_factor_required') setNeedsCode(true);
       else setError(err.message);
     } finally {
@@ -75,7 +80,7 @@ export function Login() {
             className={field}
           />
         </label>
-        {needsCode && (
+        {needsCode && !useRecovery && (
           <label className="block text-sm text-ink-400">
             6-digit code
             <input
@@ -84,13 +89,39 @@ export function Login() {
               pattern="\d{6}"
               required
               autoFocus
+              autoComplete="one-time-code"
               className={field}
             />
+            <button
+              type="button"
+              onClick={() => setUseRecovery(true)}
+              className="mt-2 text-xs text-gold-400 underline underline-offset-4"
+            >
+              Lost your phone? Use a recovery code
+            </button>
+          </label>
+        )}
+        {needsCode && useRecovery && (
+          <label className="block text-sm text-ink-400">
+            Recovery code
+            <input name="recoveryCode" required autoFocus autoComplete="off" className={field} />
+            <button
+              type="button"
+              onClick={() => setUseRecovery(false)}
+              className="mt-2 text-xs text-gold-400 underline underline-offset-4"
+            >
+              Use the 6-digit code instead
+            </button>
           </label>
         )}
         <Button type="submit" loading={busy} className="w-full">
           Sign in
         </Button>
+        <p className="text-sm text-ink-400">
+          <Link to="/forgot-password" className="text-gold-400 underline underline-offset-4">
+            Forgot your password?
+          </Link>
+        </p>
         <p className="text-sm text-ink-400">
           New here?{' '}
           <Link to="/signup" className="text-gold-400 underline underline-offset-4">
@@ -121,7 +152,16 @@ export function Signup() {
   );
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  if (status === 'in') return <Navigate to="/app/accounts" replace />;
+  const [allowed, setAllowed] = useState([]);
+  // Offer only the countries we serve, when the operator has set a list.
+  useEffect(() => {
+    fetch(apiUrl('/public'))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.allowedCountries && setAllowed(d.allowedCountries))
+      .catch(() => {});
+  }, []);
+  const countries = allowed.length ? COUNTRIES.filter(([c]) => allowed.includes(c)) : COUNTRIES;
+  if (status === 'in') return <Navigate to="/app" replace />;
 
   async function submit(e) {
     e.preventDefault();
@@ -139,6 +179,7 @@ export function Signup() {
       });
       navigate('/app');
     } catch (err) {
+      if (err.code === 'country_blocked') return navigate('/not-available');
       setError(err.details?.[0]?.message ?? err.message);
     } finally {
       setBusy(false);
@@ -180,14 +221,14 @@ export function Signup() {
           <input name="email" type="email" required autoComplete="email" className={field} />
         </label>
         <label className="block text-sm text-ink-400">
-          Country (2-letter code)
-          <input
-            name="country"
-            required
-            maxLength={2}
-            defaultValue="NG"
-            className={`${field} uppercase`}
-          />
+          Country
+          <select name="country" required defaultValue="NG" className={field}>
+            {countries.map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
+              </option>
+            ))}
+          </select>
         </label>
         <label className="block text-sm text-ink-400">
           Password

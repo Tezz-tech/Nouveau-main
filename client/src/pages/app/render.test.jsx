@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
+import { createRecorder } from '../../test/a11y.js';
 import { StaticRouter } from 'react-router-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Routes, Route } from 'react-router-dom';
@@ -244,11 +245,15 @@ function page(element, { user = me(), path = '/', route = '/' } = {}) {
     </QueryClientProvider>,
   );
   // React separates adjacent text with comments; remove them so assertions read like the page.
-  return html.replaceAll('<!-- -->', '');
+  const clean = html.replaceAll('<!-- -->', '');
+  recorder.note(expect.getState().currentTestName, clean);
+  return clean;
 }
 
 const auto = me();
 const pro = me({ experienceMode: 'pro', userType: 'trader' });
+
+const recorder = createRecorder();
 
 describe('Autopilot', () => {
   it('home leads with one number, the status line and plain-language alerts', () => {
@@ -374,4 +379,13 @@ describe('setup wizard', () => {
     const html = at('welcome', me({ emailVerified: false }));
     expect(html).toContain('Please verify your email');
   });
+});
+
+describe('accessibility (automated)', () => {
+  it('no screen rendered above has an axe violation', async () => {
+    expect(recorder.count()).toBeGreaterThan(5);
+    const found = await recorder.violations();
+    // Print what is wrong, with a snippet of the markup, so a failure is easy to fix.
+    expect(found, JSON.stringify(found, null, 2)).toEqual([]);
+  }, 60_000);
 });

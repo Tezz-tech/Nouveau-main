@@ -26,12 +26,15 @@ const invalidCreds = () =>
 
 export const hashPassword = (pw) => argon2.hash(pw, { type: argon2.argon2id });
 
+import { assertCountryAllowed } from './policy.js';
+
 // Verified against when the email is unknown, so response time doesn't reveal which emails exist.
 let dummyHash;
 const getDummyHash = () => (dummyHash ??= hashPassword('not-a-real-password-' + randomToken(8)));
 
 /** @param {{name:string,email:string,password:string,country:string,phone?:string,userType:'trader'|'non_trader',referralCode?:string}} input */
 export async function register(input, req) {
+  await assertCountryAllowed(input.country);
   const referrer = input.referralCode
     ? await User.findOne({ referralCode: input.referralCode }).select('_id')
     : null;
@@ -94,6 +97,8 @@ export async function login({ email, password, totp, recoveryCode }, req) {
       'account_suspended',
       'This account is suspended. Please contact support.',
     );
+  // Staff are never locked out by the country list.
+  if (user.role === 'user') await assertCountryAllowed(user.country);
 
   let mfa = false;
   if (user.twoFactor.enabled) {
@@ -366,7 +371,7 @@ export async function enableTwoFactor(userId, code, sid, req) {
     },
   );
   // The current session just proved possession of the second factor.
-  await RefreshToken.updateMany({ family: sid, revokedAt: null }, { mfa: true });
+  await RefreshToken.updateMany({ family: sid, revokedAt: null }, { mfa: true, mfaAt: new Date() });
   await revokeAllSessions(userId, sid);
   await audit(req, {
     actor: userId,

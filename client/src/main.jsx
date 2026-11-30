@@ -15,3 +15,8 @@ const app = (
 // The landing page is prerendered at build time: hydrate it. Other routes render from scratch.
 if (rootEl.hasChildNodes()) hydrateRoot(rootEl, app);
 else createRoot(rootEl).render(app);
+
+// Installable and available offline. Production only, so development is never served stale files.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}

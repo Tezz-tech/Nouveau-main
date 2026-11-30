@@ -4,10 +4,12 @@ import { post } from '../../lib/api.js';
 import Button from '../ui/Button.jsx';
 import Markdown from '../ui/Markdown.jsx';
 import riskDisclosure from '../../content/legal/risk-disclosure.md?raw';
+import { useContent } from '../../lib/policy.js';
 
 /** The versioned risk disclosure. Accepting records the exact version that was shown. */
 export default function Disclosure({ version, onAccepted, cta = 'I understand and accept' }) {
   const qc = useQueryClient();
+  const text = useContent('risk-disclosure', riskDisclosure);
   const [checked, setChecked] = useState(false);
   const accept = useMutation({
     mutationFn: () => post('/me/disclosures', { doc: 'risk', version }),
@@ -24,7 +26,7 @@ export default function Disclosure({ version, onAccepted, cta = 'I understand an
         aria-label="Risk disclosure"
         className="max-h-80 overflow-y-auto rounded-lg border border-navy-700 bg-navy-900 p-5 text-sm"
       >
-        <Markdown source={riskDisclosure} />
+        <Markdown source={text} />
       </div>
       <label className="flex min-h-11 items-start gap-3 text-sm text-ink-100">
         <input

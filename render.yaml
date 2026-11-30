@@ -1,0 +1,36 @@
+# Render blueprint for the API. The website is deployed separately on Vercel (see docs/DEPLOY.md).
+# Values marked sync: false are entered in the Render dashboard, never committed.
+services:
+  - type: web
+    name: nouveau-api
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    plan: starter # the API keeps sockets open and runs background jobs: do not use a free plan that sleeps
+    healthCheckPath: /api/health
+    autoDeploy: false # deploy on purpose, after the preflight passes
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: PORT, value: 4000 }
+      - { key: QUEUE_MODE, value: bullmq }
+      - { key: LOG_LEVEL, value: info }
+      - { key: COOKIE_SAMESITE, value: lax }
+      - { key: METAAPI_MODE, value: live }
+      - { key: PAYSTACK_MODE, value: live }
+      - { key: NOWPAYMENTS_MODE, value: live }
+      - { key: MAIL_MODE, value: smtp }
+      - { key: ADMIN_MFA_MAX_AGE_HOURS, value: 12 }
+      - { key: CLIENT_ORIGINS, sync: false } # https://app.your-domain.com
+      - { key: API_PUBLIC_URL, sync: false } # https://api.your-domain.com
+      - { key: MONGODB_URI, sync: false } # MongoDB Atlas connection string
+      - { key: REDIS_URL, sync: false } # managed Redis (rediss://...)
+      - { key: JWT_ACCESS_SECRET, sync: false }
+      - { key: ENCRYPTION_KEYS, sync: false }
+      - { key: METAAPI_TOKEN, sync: false }
+      - { key: METAAPI_REGION, sync: false }
+      - { key: METAAPI_COST_PER_ACCOUNT_USD, sync: false }
+      - { key: PAYSTACK_SECRET_KEY, sync: false }
+      - { key: NOWPAYMENTS_API_KEY, sync: false }
+      - { key: NOWPAYMENTS_IPN_SECRET, sync: false }
+      - { key: SMTP_URL, sync: false }
+      - { key: MAIL_FROM, sync: false }

@@ -5,7 +5,6 @@ import {
   resultAt,
   summarise,
 } from '@nouveau/shared/predictions';
-import { CURRENT_DISCLOSURES } from '@nouveau/shared/experience';
 import { AppError } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
 import { getPrices } from '../integrations/prices/index.js';
@@ -19,6 +18,7 @@ import { audit } from './audit.js';
 import { notify } from './notify.js';
 import { getSettings } from './settings.js';
 import { effectiveControl, logEvent } from './bots.js';
+import { currentVersions } from './disclosures.js';
 import { assertPayCurrency, chargeFor, newReference, openCheckout } from './billing.js';
 
 const MIN = 60_000;
@@ -80,10 +80,8 @@ export async function accessFor(user, settings) {
   return 'preview';
 }
 
-const hasCurrentDisclaimer = (user) =>
-  user.acceptances?.some(
-    (a) => a.doc === 'predictions' && a.version === CURRENT_DISCLOSURES.predictions,
-  );
+const hasCurrentDisclaimer = (user, version) =>
+  user.acceptances?.some((a) => a.doc === 'predictions' && a.version === version);
 
 /**
  * Every predictions route starts here. People who are not in Pro mode, countries where the
@@ -99,12 +97,13 @@ export async function gate(userId, { needDisclaimer = true } = {}) {
     settings.predictionsBlockedCountries.includes(user.country)
   )
     throw new AppError(404, 'not_found', 'Not found.');
-  if (needDisclaimer && !hasCurrentDisclaimer(user))
+  const version = (await currentVersions()).predictions;
+  if (needDisclaimer && !hasCurrentDisclaimer(user, version))
     throw new AppError(
       403,
       'disclaimer_required',
       'Please read and accept the predictions disclaimer first.',
-      { version: CURRENT_DISCLOSURES.predictions },
+      { version },
     );
   return { user, settings, access: await accessFor(user, settings) };
 }
@@ -118,7 +117,7 @@ async function entitledUserIds(settings) {
     status: 'active',
     country: { $nin: settings.predictionsBlockedCountries },
     acceptances: {
-      $elemMatch: { doc: 'predictions', version: CURRENT_DISCLOSURES.predictions },
+      $elemMatch: { doc: 'predictions', version: (await currentVersions()).predictions },
     },
   };
   const paid = await User.find({ ...base, 'predictions.planExpiresAt': { $gt: now } }).select(

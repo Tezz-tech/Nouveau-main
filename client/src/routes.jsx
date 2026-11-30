@@ -1,4 +1,5 @@
 import PublicLayout from './components/layout/PublicLayout.jsx';
+import RouteError from './components/RouteError.jsx';
 import Landing from './pages/Landing.jsx';
 
 /** Code-split a route: only the landing page ships in the first bundle. */
@@ -9,11 +10,13 @@ const lazyRoute = (load, pick = (m) => m.default) => ({
 const info = () => import('./pages/info.jsx');
 const legal = () => import('./pages/Legal.jsx');
 const auth = () => import('./pages/auth/Auth.jsx');
+const emailLinks = () => import('./pages/auth/EmailLinks.jsx');
 
 /** Shared by the browser entry and the build-time prerenderer. */
 export const routes = [
   {
     element: <PublicLayout />,
+    errorElement: <RouteError />,
     children: [
       { index: true, element: <Landing /> },
       { path: 'strategies', ...lazyRoute(() => import('./pages/Strategies.jsx')) },
@@ -41,6 +44,11 @@ export const routes = [
           (m) => m.Methodology,
         ),
       },
+      { path: 'not-available', ...lazyRoute(() => import('./pages/NotAvailable.jsx')) },
+      { path: 'verify-email', ...lazyRoute(emailLinks, (m) => m.VerifyEmail) },
+      { path: 'forgot-password', ...lazyRoute(emailLinks, (m) => m.ForgotPassword) },
+      { path: 'reset-password', ...lazyRoute(emailLinks, (m) => m.ResetPassword) },
+      { path: 'unlock', ...lazyRoute(emailLinks, (m) => m.Unlock) },
       { path: 'login', ...lazyRoute(auth, (m) => m.Login) },
       { path: 'signup', ...lazyRoute(auth, (m) => m.Signup) },
       { path: '*', ...lazyRoute(() => import('./pages/NotFound.jsx')) },
@@ -49,6 +57,7 @@ export const routes = [
   // Signed-in area. One set of pages that adapt to Autopilot or Pro (see useExperienceMode).
   {
     path: '/app',
+    errorElement: <RouteError />,
     ...lazyRoute(() => import('./pages/app/AppLayout.jsx')),
     children: [
       { index: true, ...lazyRoute(() => import('./pages/app/Home.jsx')) },
@@ -95,6 +104,7 @@ export const routes = [
   // Admin app: its own layout. The server still checks the role and a 2FA-verified session.
   {
     path: '/admin',
+    errorElement: <RouteError />,
     ...lazyRoute(() => import('./pages/admin/AdminLayout.jsx')),
     children: [
       { index: true, ...lazyRoute(() => import('./pages/admin/Overview.jsx')) },

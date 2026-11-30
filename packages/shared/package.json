@@ -8,6 +8,7 @@
     ".": "./index.js",
     "./fees": "./fees.js",
     "./experience": "./experience.js",
+    "./experience-schemas": "./experience-schemas.js",
     "./predictions": "./predictions.js",
     "./admin": "./admin.js",
     "./auth": "./auth.js",
@@ -20,7 +21,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "zod": "^3.23.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "vitest": "^2.1.0"

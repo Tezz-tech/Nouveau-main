@@ -1,4 +1,5 @@
 import { AppError } from '../lib/errors.js';
+import { env } from '../config/env.js';
 import { User } from '../models/User.js';
 import { verifyAccessToken, isSessionActive } from '../services/tokens.js';
 
@@ -27,6 +28,7 @@ export async function authenticate(req, _res, next) {
     role: user.role, // read from the database, never trusted from the token
     sid: claims.sid,
     mfa: !!claims.mfa,
+    mfaAt: claims.mfaAt,
     twoFactorEnabled: user.twoFactor.enabled,
     emailVerified: user.emailVerified,
   };
@@ -43,16 +45,21 @@ export const requireRole =
     next();
   };
 
+/** True when this session entered a 2FA code within the allowed window. */
+export const recentMfa = ({ mfa, mfaAt }) =>
+  Boolean(mfa) && Date.now() - Number(mfaAt ?? 0) < env.ADMIN_MFA_MAX_AGE_HOURS * 3_600_000;
+
 /** Admin routes: admin role, 2FA enabled on the account, and this session verified with 2FA. */
 export const requireAdmin = [
   authenticate,
   requireRole('admin', 'super_admin'),
   (req, _res, next) => {
-    if (!req.user.twoFactorEnabled || !req.user.mfa) {
+    if (!req.user.twoFactorEnabled || !recentMfa(req.user)) {
       throw new AppError(
         403,
         'two_factor_required',
-        'Admin access requires two-factor authentication. Enable it, then sign in with your code.',
+        'Admin access needs two-factor authentication and a sign-in with your code in the last ' +
+          `${env.ADMIN_MFA_MAX_AGE_HOURS} hours. Sign in again with your code.`,
       );
     }
     next();

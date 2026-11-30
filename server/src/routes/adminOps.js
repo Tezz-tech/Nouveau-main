@@ -9,6 +9,7 @@ import {
   contentSchema,
   kycReviewSchema,
   LEGAL_DOCS,
+  publishDisclosureSchema,
   suspendSchema,
   usersQuerySchema,
 } from '@nouveau/shared/admin';
@@ -43,6 +44,7 @@ import {
   botsWithStrategies,
 } from '../services/adminOps.js';
 import { audit } from '../services/audit.js';
+import { currentVersions, publishDisclosure } from '../services/disclosures.js';
 
 /** Adds the operations screens' endpoints to the admin router (which already requires 2FA). */
 export function adminOpsRoutes(r) {
@@ -121,6 +123,19 @@ export function adminOpsRoutes(r) {
       res.json({ ok: true });
     },
   );
+
+  r.put(
+    '/disclosures/:doc',
+    requireRole('super_admin'),
+    validate({
+      params: z.object({ doc: z.enum(['risk', 'predictions']) }),
+      body: publishDisclosureSchema,
+    }),
+    async (req, res) => {
+      res.json(await publishDisclosure(actor(req), req.valid.params.doc, req.body, req));
+    },
+  );
+  r.get('/disclosures', async (_req, res) => res.json({ versions: await currentVersions() }));
 
   // ----- bots and kill switches -----
   r.get('/bots', async (_req, res) => {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, post } from '../../lib/api.js';
@@ -60,6 +60,12 @@ export function LinkProgress({ accountId }) {
       ['connected', 'error'].includes(q.state.data?.connectionState) ? false : 1500,
   });
   const [warning, setWarning] = useState(null);
+  // Once connected, everything that lists accounts (the setup wizard, the accounts page, the home
+  // screen) must see it without a reload.
+  const connected = data?.connectionState === 'connected';
+  useEffect(() => {
+    if (connected) qc.invalidateQueries({ queryKey: ['accounts'] });
+  }, [connected, qc]);
   useSocketEvent('account:link', (e) => {
     if (e.accountId !== accountId) return;
     if (e.balanceWarning) setWarning(e.balanceWarning);

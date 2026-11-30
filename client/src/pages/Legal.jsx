@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiUrl } from '../lib/api.js';
 import Markdown from '../components/ui/Markdown.jsx';
 import riskDisclosure from '../content/legal/risk-disclosure.md?raw';
 import terms from '../content/legal/terms.md?raw';
@@ -22,7 +23,7 @@ export function LegalPage({ doc }) {
   const [edited, setEdited] = useState(null);
   useEffect(() => {
     let live = true;
-    fetch(`/api/public/content/${SLUG[doc]}`)
+    fetch(apiUrl(`/public/content/${SLUG[doc]}`))
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => live && d?.markdown && setEdited(d.markdown))
       .catch(() => {});

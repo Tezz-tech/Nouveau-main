@@ -41,7 +41,7 @@ export function DataTable({ columns, rows, empty = 'Nothing to show.', onRow, ro
           <tr>
             {columns.map((c) => (
               <th key={c.key} className={`px-4 py-3 ${c.align === 'right' ? 'text-right' : ''}`}>
-                {c.label}
+                {c.label || <span className="sr-only">Actions</span>}
               </th>
             ))}
           </tr>

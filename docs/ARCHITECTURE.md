@@ -154,7 +154,7 @@ Rules, collection and the currency handling are in `docs/FEES.md`.
   `CURRENT_DISCLOSURES` forces re-acceptance before the next subscription.
 - **Mail preference:** `prefs.emailNotifications` stops account and trade email only. Billing,
   fee, subscription and security email is always sent.
-- **Not built here:** KYC, the country allowlist and data export (Phase 8), predictions (Phase 7).
+- **Built later:** identity review and predictions arrived in Phase 7; the country allowlist and data export in Phase 8.
 
 ## Phase 7: admin, bots and predictions
 
@@ -180,5 +180,21 @@ Rules, collection and the currency handling are in `docs/FEES.md`.
   at rest and opening them is audited.
 - **Settings added:** maintenance mode (503 for customer routes, with sign-in, admin, health, webhooks
   and the gateway left open), regulator footer text, KYC requirement, predictions switches and pricing.
+
+## Phase 8: compliance, hardening, launch
+
+- **Compliance:** country allowlist (`services/policy.js`), versioned disclosures that a super admin
+  can publish (`services/disclosures.js`), risk-tolerance handling (`riskToleranceMode`), data export
+  (`services/exportData.js`, CSV written by `lib/csv.js` with formula guarding).
+- **Hardening:** a recent-2FA window for admins (`mfaAt` travels with the session and does not move
+  when the token rotates), key rotation (`services/keyRotation.js`), launch preflight
+  (`lib/preflight.js`), the route inventory test, and the reviewed dependency audit.
+- **Client:** installable (manifest and service worker, never touching `/api`), a friendly error
+  screen for server failures, pages for the emailed verify, reset and unlock links, a country list at
+  sign-up, downloads in Settings.
+- **Delivery:** CI (lint, tests, build, audit, end-to-end), Dockerfile, `render.yaml`,
+  `client/vercel.json`. See `docs/DEPLOY.md`, `docs/SECURITY.md`, `docs/QUALITY.md`.
+- **Split:** the shared request schemas moved to `experience-schemas.js` so the app can use the pure
+  helpers without shipping the validation library.
 
 Data model for later phases is documented here as it is built.

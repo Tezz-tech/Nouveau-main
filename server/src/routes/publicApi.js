@@ -13,7 +13,13 @@ export function publicRouter() {
 
   r.get('/', async (_req, res) => {
     const s = await getSettings();
-    res.json({ regulatorText: s.regulatorText, maintenanceMode: s.maintenanceMode });
+    res.json({
+      regulatorText: s.regulatorText,
+      maintenanceMode: s.maintenanceMode,
+      // Empty means everyone. Used to trim the country list at sign-up.
+      allowedCountries: s.allowedCountries,
+      riskToleranceMode: s.riskToleranceMode,
+    });
   });
 
   // A super admin's edit of a policy page. Null means "use the page that shipped with the app".

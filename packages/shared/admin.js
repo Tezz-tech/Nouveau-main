@@ -53,7 +53,27 @@ export const broadcastSchema = z
   })
   .strict();
 
-export const LEGAL_DOCS = Object.freeze(['terms', 'privacy', 'refunds', 'risk-disclosure']);
+export const LEGAL_DOCS = Object.freeze([
+  'terms',
+  'privacy',
+  'refunds',
+  'risk-disclosure',
+  'predictions-disclaimer',
+]);
+
+/** Publish a new version of a document people must accept. */
+export const publishDisclosureSchema = z
+  .object({
+    version: z
+      .string()
+      .trim()
+      .min(3)
+      .max(20)
+      .regex(/^[A-Za-z0-9._-]+$/),
+    markdown: z.string().min(50).max(60_000),
+    reason,
+  })
+  .strict();
 export const contentSchema = z.object({ markdown: z.string().max(60_000), reason }).strict();
 
 export const auditQuerySchema = z.object({

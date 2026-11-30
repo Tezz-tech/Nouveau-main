@@ -75,12 +75,12 @@ const ALERTS = {
 export function Alerts({ alerts = [] }) {
   if (!alerts.length) return null;
   return (
-    <ul className="space-y-2" aria-label="Needs your attention">
+    <div role="region" className="space-y-2" aria-label="Needs your attention">
       {alerts.map((a, i) => {
         const v = ALERTS[a.type]?.(a);
         if (!v) return null;
         return (
-          <li
+          <div
             key={`${a.type}-${i}`}
             role={v.tone === 'error' ? 'alert' : 'status'}
             className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4 text-sm ${v.tone === 'error' ? 'border-loss/50' : 'border-gold-500/50'}`}
@@ -89,10 +89,10 @@ export function Alerts({ alerts = [] }) {
             <Link to={v.to} className="text-gold-400 underline underline-offset-2">
               {v.cta}
             </Link>
-          </li>
+          </div>
         );
       })}
-    </ul>
+    </div>
   );
 }
 

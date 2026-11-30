@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { get } from '../../../lib/api.js';
+import { apiUrl, get } from '../../../lib/api.js';
 import PnlBadge from '../../../components/ui/PnlBadge.jsx';
 import { StatusChip } from '../../../components/app/predictions.jsx';
 
@@ -24,7 +24,9 @@ function Table({ title, rows }) {
       <table className="mt-3 w-full text-left text-sm">
         <thead className="text-xs uppercase tracking-wider text-ink-400">
           <tr>
-            <th className="py-1 pr-3">&nbsp;</th>
+            <th className="py-1 pr-3">
+              <span className="sr-only">Group</span>
+            </th>
             <th className="pr-3 text-right">Calls</th>
             <th className="pr-3 text-right">Win rate</th>
             <th className="text-right">Average R</th>
@@ -188,7 +190,7 @@ export function ProTrackRecord() {
 export function PublicTrackRecord() {
   const [state, setState] = useState({ loading: true });
   useEffect(() => {
-    fetch('/api/public/track-record')
+    fetch(apiUrl('/public/track-record'))
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((d) => setState({ data: d }))
       .catch((e) => setState({ error: e }));

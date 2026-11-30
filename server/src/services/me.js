@@ -1,9 +1,4 @@
-import {
-  CURRENT_DISCLOSURES,
-  RISK_QUESTIONS,
-  scoreRisk,
-  convertMinor,
-} from '@nouveau/shared/experience';
+import { RISK_QUESTIONS, scoreRisk, convertMinor } from '@nouveau/shared/experience';
 import { AppError } from '../lib/errors.js';
 import argon2 from 'argon2';
 import { hashPassword } from './auth.js';
@@ -15,6 +10,7 @@ import { CopiedTrade } from '../models/CopiedTrade.js';
 import { EquitySnapshot } from '../models/EquitySnapshot.js';
 import { FeeStatement } from '../models/FeeStatement.js';
 import { audit } from './audit.js';
+import { currentVersions } from './disclosures.js';
 import { getSettings } from './settings.js';
 import { revokeAllSessions } from './tokens.js';
 import { disconnectAccount } from './accounts.js';
@@ -29,7 +25,8 @@ export const defaultCurrency = (user) =>
   user.prefs?.displayCurrency ?? (user.country === 'NG' ? 'NGN' : 'USD');
 
 /** What the app needs to know about the signed-in user, never secrets. */
-export function publicMe(user) {
+export async function publicMe(user) {
+  const versions = await currentVersions();
   const accepted = (doc) => user.acceptances?.find((a) => a.doc === doc)?.version ?? null;
   return {
     id: String(user._id),
@@ -58,7 +55,7 @@ export function publicMe(user) {
       completed: Boolean(user.onboarding?.completedAt),
     },
     disclosures: {
-      risk: { accepted: accepted('risk'), current: CURRENT_DISCLOSURES.risk },
+      risk: { accepted: accepted('risk'), current: versions.risk },
     },
     referralCode: user.referralCode,
     createdAt: user.createdAt,
@@ -97,7 +94,7 @@ export async function patchOnboarding(userId, patch, req) {
   if (patch.tourSeen) user.set('onboarding.tourSeenAt', new Date());
   if (patch.complete) {
     const risk = user.acceptances.find((a) => a.doc === 'risk');
-    if (!user.onboarding?.riskResult || risk?.version !== CURRENT_DISCLOSURES.risk)
+    if (!user.onboarding?.riskResult || risk?.version !== (await currentVersions()).risk)
       throw new AppError(
         409,
         'onboarding_incomplete',
@@ -139,7 +136,7 @@ export async function saveRiskProfile(userId, answers, req) {
 
 /** Record acceptance of the current version of a document. An old version is refused. */
 export async function acceptDisclosure(userId, { doc, version }, req) {
-  if (CURRENT_DISCLOSURES[doc] !== version)
+  if ((await currentVersions())[doc] !== version)
     throw new AppError(
       409,
       'disclosure_outdated',

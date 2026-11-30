@@ -7,7 +7,7 @@ let socket = null;
 /** One authenticated socket for the user namespace. The token is read on every (re)connect. */
 export function getSocket() {
   if (socket) return socket;
-  socket = io('/user', {
+  socket = io(`${import.meta.env.VITE_SOCKET_URL ?? ''}/user`, {
     autoConnect: false,
     auth: (cb) => cb({ token: getAccessToken() }),
     reconnectionDelayMax: 10_000,

@@ -9,6 +9,7 @@ import Button from '../ui/Button.jsx';
 import RiskEditor from './RiskEditor.jsx';
 import Disclosure from './Disclosure.jsx';
 import Term from './Term.jsx';
+import { RISK_FIT_TEXT, useRiskFit } from '../../lib/policy.js';
 
 const field =
   'mt-1 min-h-11 w-full rounded-md border border-navy-700 bg-navy-800 px-3 text-ink-100 focus:border-gold-500 focus:outline-none';
@@ -29,6 +30,7 @@ export default function StartStrategy({ strategy, defaultPreset = 'balanced' }) 
     queryKey: ['billing'],
     queryFn: () => get('/billing/summary'),
   });
+  const fit = useRiskFit(strategy);
   const [accountId, setAccountId] = useState('');
   const [plan, setPlan] = useState('monthly');
   const [risk, setRisk] = useState(() => presetRisk(strategy, defaultPreset));
@@ -77,6 +79,11 @@ export default function StartStrategy({ strategy, defaultPreset = 'balanced' }) 
       }}
     >
       <h2 className="font-display text-xl text-ink-100">Start {strategy.name}</h2>
+      {fit.warn && (
+        <p role="note" className="rounded-md border border-gold-500/50 p-3 text-sm text-ink-100">
+          {RISK_FIT_TEXT}
+        </p>
+      )}
 
       {ready.length > 1 && (
         <label className="block text-sm text-ink-400">

@@ -9,8 +9,10 @@ import RiskMeter from '../../components/ui/RiskMeter.jsx';
 import PnlBadge from '../../components/ui/PnlBadge.jsx';
 import Term from '../../components/app/Term.jsx';
 import Fact from '../../components/app/Fact.jsx';
+import { RISK_FIT_TEXT, usePublicSettings } from '../../lib/policy.js';
+import { MAX_RISK_LEVEL } from '@nouveau/shared/experience';
 
-function AutopilotCard({ s, recommended }) {
+function AutopilotCard({ s, recommended, warn }) {
   const [more, setMore] = useState(false);
   const monthly = s.plans.find((p) => p.interval === 'monthly') ?? s.plans[0];
   return (
@@ -26,6 +28,14 @@ function AutopilotCard({ s, recommended }) {
           </span>
         )}
       </div>
+      {warn && (
+        <p
+          role="note"
+          className="mt-4 rounded-md border border-gold-500/50 p-3 text-sm text-ink-100"
+        >
+          {RISK_FIT_TEXT}
+        </p>
+      )}
       <dl className="mt-5 grid gap-5 sm:grid-cols-2">
         <div>
           <dt className="text-xs uppercase tracking-wider text-ink-400">What this strategy does</dt>
@@ -152,8 +162,14 @@ export default function AppStrategies() {
     queryKey: ['strategies'],
     queryFn: () => get('/strategies').then((d) => d.strategies),
   });
+  const { data: pub } = usePublicSettings();
   if (isLoading) return <p className="text-ink-400">Loading…</p>;
-  const list = data ?? [];
+  const mode_ = pub?.riskToleranceMode ?? 'warn';
+  const cap = MAX_RISK_LEVEL[me?.onboarding?.riskResult] ?? 5;
+  const all = data ?? [];
+  const bold = (s) => mode_ !== 'off' && s.riskLevel > cap;
+  const list = mode_ === 'hide' ? all.filter((s) => !bold(s)) : all;
+  const hiddenCount = all.length - list.length;
   const pick =
     mode === 'autopilot' && me?.onboarding.goal && me.onboarding.riskResult
       ? recommendStrategy(list, { goal: me.onboarding.goal, risk: me.onboarding.riskResult })
@@ -180,12 +196,23 @@ export default function AppStrategies() {
           No strategies are open right now. Check back soon.
         </p>
       )}
+      {hiddenCount > 0 && (
+        <p role="note" className="rounded-lg border border-navy-700 p-4 text-sm text-ink-400">
+          {hiddenCount} bolder {hiddenCount === 1 ? 'strategy is' : 'strategies are'} hidden because
+          you said you prefer to avoid big swings. You can retake the risk questions in Settings.
+        </p>
+      )}
       {mode === 'pro' ? (
         <ProTable list={list} />
       ) : (
         <ul className="space-y-4">
           {list.map((s) => (
-            <AutopilotCard key={s.id} s={s} recommended={pick?.strategy.slug === s.slug} />
+            <AutopilotCard
+              key={s.id}
+              s={s}
+              recommended={pick?.strategy.slug === s.slug}
+              warn={mode_ === 'warn' && bold(s)}
+            />
           ))}
         </ul>
       )}

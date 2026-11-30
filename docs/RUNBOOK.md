@@ -70,9 +70,24 @@ Admin > Identity review. Opening a submission shows personal documents and is au
   (`server/test/fees.test.js`).
 - Statements stuck `due` with a `collectionNote` need a person: `no_rate`, `card_failing`.
 
+## Incidents
+
+| Situation                                              | Do this                                                                                                                     |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| A bot is misbehaving or the master account looks wrong | Admin, Bots, that strategy, **Halt** (type the name). Subscribers are paused and told. Restart with **Back to normal**      |
+| Anything platform-wide (provider outage, bad data)     | **Global kill switch** (super admin). It overrides every strategy switch                                                    |
+| Credentials leaked (bot)                               | Rotate in Admin, Bots. (Everyone) change `JWT_ACCESS_SECRET` to sign all users out                                          |
+| Encryption key exposed                                 | Add a new key, deploy, `npm run rotate-keys -w server`, remove the old key                                                  |
+| A payment is stuck                                     | Admin, Payments, "Check again" (safe to repeat). If it succeeded but copying did not start, the billing sweep retries it    |
+| A customer says a fee is wrong                         | Admin, Fee statements: the statement lists every trade; waive or adjust with a reason                                       |
+| Sign-ins fail for a customer                           | They may be locked (15 minutes, or the emailed unlock link), outside the allowed countries (Settings), or suspended (Users) |
+| Planned downtime                                       | Admin, Settings, **Maintenance mode**. Customers see a notice; sign-in, admin, webhooks and bots keep working               |
+
 ## Checks
 
-- `npm test`, `npm run lint`, `npm run format:check`, `npm run check:phrases`
+- `npm test`, `npm run lint`, `npm run format:check`, `npm run check:phrases`, `npm run audit:deps`
+- `npm run e2e`: builds the website and drives it in a browser (phone and desktop) against the real API with everything mocked. Needs `npx playwright install chromium` once. Screenshots land in `e2e/screenshots/`
+- `npm run preflight -w server`: launch checks for a production environment (see `docs/DEPLOY.md`)
 - Performance: `npm run build -w client`, then `npm run preview -w client -- --port 4173`, then
   `npx lighthouse http://localhost:4173/ --preset=perf --form-factor=mobile`. Lighthouse is noisy on
   a busy machine, so judge by the median of five runs.

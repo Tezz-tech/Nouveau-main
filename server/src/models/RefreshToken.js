@@ -9,6 +9,7 @@ const schema = new mongoose.Schema(
     usedAt: Date, // set when rotated; presenting it again means theft
     revokedAt: Date,
     mfa: { type: Boolean, default: false }, // session was established with a TOTP code
+    mfaAt: Date, // when that code was entered; it does not move when the token rotates
     userAgent: String,
     ip: String,
     expiresAt: { type: Date, required: true },

@@ -5,6 +5,7 @@ import Button from '../ui/Button.jsx';
 import ThemeToggle from '../ui/ThemeToggle.jsx';
 import RiskWarning from '../ui/RiskWarning.jsx';
 import { useSmoothScroll } from '../../lib/useSmoothScroll.js';
+import { apiUrl } from '../../lib/api.js';
 
 const NAV = [
   ['/strategies', 'Strategies'],
@@ -132,7 +133,7 @@ function Header() {
 function useRegulatorText() {
   const [text, setText] = useState(REGULATOR_TEXT ?? '');
   useEffect(() => {
-    fetch('/api/public')
+    fetch(apiUrl('/public'))
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d?.regulatorText && setText(d.regulatorText))
       .catch(() => {});

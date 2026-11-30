@@ -71,12 +71,23 @@ To rotate: add `2:<new key>`, deploy, re-encrypt old data, then retire key 1.
 | `DEFAULT_USD_NGN_RATE`       | `1600`              | Used only until a super admin sets the rate in Settings                                 |
 | `BILLING_SCHEDULE_MINUTES`   | `30`                | How often the renewal sweep runs                                                        |
 
+## Phase 8
+
+| Variable                  | Default | Notes                                                                       |
+| ------------------------- | ------- | --------------------------------------------------------------------------- |
+| `ADMIN_MFA_MAX_AGE_HOURS` | `12`    | Admin sessions must have entered a 2FA code this recently, or sign in again |
+
+Run `npm run preflight -w server` against a production environment before launch; it checks these
+and the rest (see `docs/DEPLOY.md`).
+
 ## Client (`client/.env`, see `client/.env.example`)
 
 All are optional and build-time (Vite embeds them in the bundle, so never put secrets here).
 
-| Variable                | Notes                                                       |
-| ----------------------- | ----------------------------------------------------------- |
-| `VITE_REGULATOR_TEXT`   | Registration or regulator wording for the footer            |
-| `VITE_SUPPORT_EMAIL`    | Contact page email address                                  |
-| `VITE_SUPPORT_WHATSAPP` | Contact page WhatsApp number, digits only with country code |
+| Variable                | Notes                                                                                                       |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `VITE_REGULATOR_TEXT`   | Fallback footer wording; the live value is set in Admin, Settings                                           |
+| `VITE_API_URL`          | Only if the API is on another domain and not behind a rewrite. Leave unset on Vercel (see `docs/DEPLOY.md`) |
+| `VITE_SOCKET_URL`       | The API origin for live updates when it is not the same site                                                |
+| `VITE_SUPPORT_EMAIL`    | Contact page email address                                                                                  |
+| `VITE_SUPPORT_WHATSAPP` | Contact page WhatsApp number, digits only with country code                                                 |

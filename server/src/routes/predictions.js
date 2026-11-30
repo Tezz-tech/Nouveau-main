@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { watchlistSchema } from '@nouveau/shared/predictions';
-import { acceptDisclosureSchema } from '@nouveau/shared/experience';
+import { acceptDisclosureSchema } from '@nouveau/shared/experience-schemas';
 import { checkoutSchema } from '@nouveau/shared/payments';
 import { idParams } from '@nouveau/shared/trading';
 import { authenticate, requireVerifiedEmail } from '../middleware/auth.js';
@@ -21,7 +21,7 @@ import {
   planStatus,
   startPlanCheckout,
 } from '../services/predictions.js';
-import { CURRENT_DISCLOSURES } from '@nouveau/shared/experience';
+import { currentVersions } from '../services/disclosures.js';
 
 const listQuery = z.object({
   symbol: z.string().max(15).optional(),
@@ -54,9 +54,10 @@ export function predictionsRouter(limiters) {
   // What the screen needs before it can show anything (works before the disclaimer is accepted).
   r.get('/status', withGate({ needDisclaimer: false }), async (req, res) => {
     const { user, settings } = req.pred;
+    const versions = await currentVersions();
     res.json({
       disclaimer: {
-        current: CURRENT_DISCLOSURES.predictions,
+        current: versions.predictions,
         accepted: user.acceptances?.find((a) => a.doc === 'predictions')?.version ?? null,
       },
       plan: await planStatus(user, settings),
