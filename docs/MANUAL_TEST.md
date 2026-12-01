@@ -4,6 +4,8 @@ Everything here runs on your machine with **fake money and fake brokers**: no ke
 Automated tests cover the logic; this walkthrough is for what only a person can judge: whether it
 reads well, feels right and makes sense on a phone. Note anything odd as you go.
 
+> Presenting to a client? Use `docs/DEMO_SCRIPT.md`: it has the story, the exact commands and the failure scenarios.
+
 ## Start
 
 ```

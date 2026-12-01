@@ -24,6 +24,9 @@
     "prepare": "husky || true",
     "e2e": "npm run build -w client && playwright test",
     "audit:deps": "node scripts/audit-deps.mjs",
+    "demo:fail": "node scripts/demo-fail.mjs",
+    "demo:signal": "node bots/src/demo-signal.js",
+    "demo:code": "node scripts/demo-code.mjs",
     "demo": "concurrently -n api,site -c blue,yellow \"cross-env CLIENT_ORIGINS=http://localhost:5173 MOCK_TICK_MS=8000 node e2e/stack.mjs\" \"cross-env API_URL=http://localhost:4100 npm run dev -w client\""
   },
   "lint-staged": {

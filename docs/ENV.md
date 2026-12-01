@@ -2,33 +2,34 @@
 
 ## Server (`server/.env`, see `server/.env.example`)
 
-| Variable                   | Default                             | Notes                                                                         |
-| -------------------------- | ----------------------------------- | ----------------------------------------------------------------------------- |
-| `NODE_ENV`                 | `development`                       | `development`, `test`, `production`                                           |
-| `PORT`                     | `4000`                              | API port                                                                      |
-| `CLIENT_ORIGINS`           | `http://localhost:5173`             | Comma-separated CORS allowlist. The first entry is used in emailed links.     |
-| `MONGODB_URI`              | `mongodb://127.0.0.1:27017/nouveau` |                                                                               |
-| `REDIS_URL`                | `redis://127.0.0.1:6379`            |                                                                               |
-| `LOG_LEVEL`                | `info`                              | pino level                                                                    |
-| `METAAPI_MODE`             | `mock`                              | `mock` or `live`                                                              |
-| `AI_MODE`                  | `mock`                              | `mock` or `live` (Gemini). `live` requires `GEMINI_API_KEY`                   |
-| `GEMINI_API_KEY`           |                                     | Google AI key (live AI only). Redacted from logs                              |
-| `GEMINI_MODEL`             | `gemini-2.5-flash`                  | Model used for verdicts, drafts and critiques                                 |
-| `NEWS_FEEDS`               |                                     | Comma-separated RSS/Atom URLs whose headlines are shown to the AI (optional)  |
-| `PAYSTACK_MODE`            | `mock`                              | `mock` or `live`                                                              |
-| `NOWPAYMENTS_MODE`         | `mock`                              | `mock` or `live`                                                              |
-| `JWT_ACCESS_SECRET`        | dev fallback                        | 32+ chars. **Required in production.**                                        |
-| `ENCRYPTION_KEYS`          | dev fallback                        | See below. **Required in production.**                                        |
-| `ACCESS_TOKEN_TTL_SECONDS` | `900`                               | Access token lifetime                                                         |
-| `REFRESH_TOKEN_TTL_DAYS`   | `30`                                | Refresh cookie lifetime                                                       |
-| `COOKIE_SAMESITE`          | `lax`                               | Use `none` (implies Secure) if the API is on a different site than the client |
-| `MAX_FAILED_LOGINS`        | `5`                                 | Failures before lockout                                                       |
-| `LOCKOUT_MINUTES`          | `15`                                | Lockout length                                                                |
-| `MAIL_MODE`                | `console`                           | `console` logs mail instead of sending; `smtp` uses `SMTP_URL`                |
-| `MAIL_FROM`                | `Nouveau <no-reply@nouveau.local>`  |                                                                               |
-| `SMTP_URL`                 |                                     | Required when `MAIL_MODE=smtp`                                                |
-| `SEED_ADMIN_EMAIL`         |                                     | Used by `npm run seed -w server`                                              |
-| `SEED_ADMIN_PASSWORD`      |                                     | 10+ characters                                                                |
+| Variable                   | Default                             | Notes                                                                                         |
+| -------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                 | `development`                       | `development`, `test`, `production`                                                           |
+| `PORT`                     | `4000`                              | API port                                                                                      |
+| `CLIENT_ORIGINS`           | `http://localhost:5173`             | Comma-separated CORS allowlist. The first entry is used in emailed links.                     |
+| `MONGODB_URI`              | `mongodb://127.0.0.1:27017/nouveau` |                                                                                               |
+| `REDIS_URL`                | `redis://127.0.0.1:6379`            |                                                                                               |
+| `LOG_LEVEL`                | `info`                              | pino level                                                                                    |
+| `METAAPI_MODE`             | `mock`                              | `mock` or `live`                                                                              |
+| `AI_MODE`                  | `mock`                              | `mock` or `live` (Gemini). `live` requires `GEMINI_API_KEY`                                   |
+| `GEMINI_API_KEY`           |                                     | Google AI key (live AI only). Redacted from logs                                              |
+| `GEMINI_MODEL`             | `gemini-2.5-flash`                  | Model used for verdicts, drafts and critiques                                                 |
+| `NEWS_FEEDS`               |                                     | Comma-separated RSS/Atom URLs whose headlines are shown to the AI (optional)                  |
+| `PAYSTACK_MODE`            | `mock`                              | `mock` or `live`                                                                              |
+| `NOWPAYMENTS_MODE`         | `mock`                              | `mock` or `live`                                                                              |
+| `JWT_ACCESS_SECRET`        | dev fallback                        | 32+ chars. **Required in production.**                                                        |
+| `ENCRYPTION_KEYS`          | dev fallback                        | See below. **Required in production.**                                                        |
+| `ACCESS_TOKEN_TTL_SECONDS` | `900`                               | Access token lifetime                                                                         |
+| `REFRESH_TOKEN_TTL_DAYS`   | `30`                                | Refresh cookie lifetime                                                                       |
+| `COOKIE_SAMESITE`          | `lax`                               | Use `none` (implies Secure) if the API is on a different site than the client                 |
+| `MAX_FAILED_LOGINS`        | `5`                                 | Failures before lockout                                                                       |
+| `LOCKOUT_MINUTES`          | `15`                                | Lockout length                                                                                |
+| `MAIL_MODE`                | `console`                           | `console` logs mail instead of sending; `resend` uses the Resend API; `smtp` uses `SMTP_URL`  |
+| `MAIL_FROM`                | `Nouveau <no-reply@nouveau.local>`  |                                                                                               |
+| `RESEND_API_KEY`           |                                     | Required when `MAIL_MODE=resend` (Resend). `MAIL_FROM` must be on a domain verified in Resend |
+| `SMTP_URL`                 |                                     | Required when `MAIL_MODE=smtp`                                                                |
+| `SEED_ADMIN_EMAIL`         |                                     | Used by `npm run seed -w server`                                                              |
+| `SEED_ADMIN_PASSWORD`      |                                     | 10+ characters                                                                                |
 
 Invalid values stop the server at boot with a readable message. The dev fallbacks for
 `JWT_ACCESS_SECRET` and `ENCRYPTION_KEYS` are public and insecure; production refuses to start

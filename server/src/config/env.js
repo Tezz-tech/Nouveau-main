@@ -33,7 +33,8 @@ const schema = z.object({
   ENCRYPTION_KEYS: z.string().optional(),
 
   // Mail
-  MAIL_MODE: z.enum(['console', 'smtp']).default('console'),
+  MAIL_MODE: z.enum(['console', 'smtp', 'resend']).default('console'),
+  RESEND_API_KEY: z.string().optional(),
   MAIL_FROM: z.string().default('Nouveau <no-reply@nouveau.local>'),
   SMTP_URL: z.string().optional(),
 
@@ -129,6 +130,11 @@ export function loadEnv(source = process.env) {
   if (prod && env.MAIL_MODE === 'smtp' && !env.SMTP_URL) {
     throw new Error(
       'Invalid environment configuration:\n  SMTP_URL is required when MAIL_MODE=smtp',
+    );
+  }
+  if (prod && env.MAIL_MODE === 'resend' && !env.RESEND_API_KEY) {
+    throw new Error(
+      'Invalid environment configuration:\n  RESEND_API_KEY is required when MAIL_MODE=resend',
     );
   }
   return Object.freeze({

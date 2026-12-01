@@ -20,7 +20,7 @@ services:
       - { key: NOWPAYMENTS_MODE, value: live }
       - { key: AI_MODE, value: live }
       - { key: GEMINI_MODEL, value: gemini-2.5-flash }
-      - { key: MAIL_MODE, value: smtp }
+      - { key: MAIL_MODE, value: resend }
       - { key: ADMIN_MFA_MAX_AGE_HOURS, value: 12 }
       - { key: CLIENT_ORIGINS, sync: false } # https://app.your-domain.com
       - { key: API_PUBLIC_URL, sync: false } # https://api.your-domain.com
@@ -36,7 +36,8 @@ services:
       - { key: NOWPAYMENTS_IPN_SECRET, sync: false }
       - { key: GEMINI_API_KEY, sync: false }
       - { key: NEWS_FEEDS, sync: false } # optional, comma-separated RSS/Atom URLs
-      - { key: SMTP_URL, sync: false }
+      - { key: RESEND_API_KEY, sync: false }
+      - { key: SMTP_URL, sync: false } # only if you use MAIL_MODE=smtp instead
       - { key: MAIL_FROM, sync: false }
 
   # The trading bot: one background worker per bot. It starts in paper mode (EXECUTOR=paper never

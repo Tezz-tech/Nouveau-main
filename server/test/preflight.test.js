@@ -88,3 +88,11 @@ describe('launch preflight', () => {
       expect(x.message.length).toBeGreaterThan(15);
   });
 });
+
+describe('mail through Resend', () => {
+  it('counts Resend with a key as configured, and fails without one', () => {
+    const ok = preflight({ ...good, MAIL_MODE: 'resend', RESEND_API_KEY: 're_abc' });
+    expect(by(ok, 'MAIL_MODE')).toBe('ok');
+    expect(by(preflight({ ...good, MAIL_MODE: 'resend' }), 'MAIL_MODE')).toBe('fail');
+  });
+});

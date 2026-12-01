@@ -97,8 +97,8 @@ export function preflight(env) {
       );
 
   // Mail.
-  env.MAIL_MODE === 'smtp' && env.SMTP_URL
-    ? add('ok', 'MAIL_MODE', 'SMTP configured.')
+  (env.MAIL_MODE === 'smtp' && env.SMTP_URL) || (env.MAIL_MODE === 'resend' && env.RESEND_API_KEY)
+    ? add('ok', 'MAIL_MODE', env.MAIL_MODE === 'resend' ? 'Resend configured.' : 'SMTP configured.')
     : add(
         'fail',
         'MAIL_MODE',
