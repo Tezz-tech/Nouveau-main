@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { authenticate } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { Notification } from '../models/Notification.js';
-import { listPublicStrategies, getPublicStrategy } from '../services/strategies.js';
+import { listPublicStrategies, getPublicStrategy, showcase } from '../services/strategies.js';
 import { idParams } from '@nouveau/shared/trading';
 import { AppError } from '../lib/errors.js';
 
@@ -11,6 +11,11 @@ import { AppError } from '../lib/errors.js';
 export function strategiesRouter() {
   const r = Router();
   r.get('/', async (_req, res) => res.json({ strategies: await listPublicStrategies() }));
+  // Everything the marketing pages show, from the strategies' real cached track records.
+  r.get('/showcase', async (_req, res) => {
+    const strategies = await showcase();
+    res.json({ strategies, sample: strategies.some((s) => s.sample) });
+  });
   r.get('/:slug', validate({ params: z.object({ slug: z.string().max(60) }) }), async (req, res) =>
     res.json({ strategy: await getPublicStrategy(req.valid.params.slug) }),
   );

@@ -301,6 +301,13 @@ describe('admin screens', () => {
             lastHeartbeatAt: '2026-03-10T10:00:00Z',
             control: { mode: 'normal' },
             heartbeat: { openPositions: 1 },
+            master: {
+              label: 'Gold master',
+              currency: 'USD',
+              balance: 10000,
+              equity: 10120.5,
+              floating: 120.5,
+            },
           },
         ],
       },
@@ -311,6 +318,9 @@ describe('admin screens', () => {
     expect(html).toContain('Halt (pauses subscribers)');
     expect(html).toContain('Rotate credentials');
     expect(html).toContain('New bot');
+    expect(html).toContain(
+      'Master account Gold master: balance 10000 USD, equity 10120.5, floating +120.5',
+    );
   });
 
   it('the predictions admin shows accuracy and lets only a super admin override', () => {

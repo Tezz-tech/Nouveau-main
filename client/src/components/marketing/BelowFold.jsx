@@ -11,12 +11,12 @@ import Button from '../ui/Button.jsx';
 import StatTile from '../ui/StatTile.jsx';
 import RiskWarning from '../ui/RiskWarning.jsx';
 import SampleDataNotice from '../ui/SampleDataNotice.jsx';
-import { getStrategies } from '../../data/strategies.js';
+import { useShowcase } from '../../lib/showcase.js';
 import { formatMoney } from '../../lib/format.js';
 
 /** Everything on the landing page below the hero. Loaded as its own chunk, on approach. */
 export default function BelowFold() {
-  const strategies = getStrategies();
+  const { strategies } = useShowcase();
   const minBalance = Math.min(...strategies.map((s) => s.minBalanceUsd));
   return (
     <>

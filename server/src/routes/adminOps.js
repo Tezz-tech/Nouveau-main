@@ -42,6 +42,7 @@ import {
   broadcast,
   setContent,
   botsWithStrategies,
+  masterSummary,
 } from '../services/adminOps.js';
 import { audit } from '../services/audit.js';
 import { currentVersions, publishDisclosure } from '../services/disclosures.js';
@@ -141,7 +142,8 @@ export function adminOpsRoutes(r) {
   r.get('/bots', async (_req, res) => {
     const bots = await botsWithStrategies();
     const global = await getGlobalKill();
-    res.json({ bots: bots.map((b) => publicBot(b)), global });
+    const masters = await Promise.all(bots.map((b) => masterSummary(b)));
+    res.json({ bots: bots.map((b, i) => publicBot(b, { master: masters[i] })), global });
   });
   r.post(
     '/bots',

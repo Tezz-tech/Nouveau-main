@@ -7,7 +7,7 @@ import RiskWarning from '../components/ui/RiskWarning.jsx';
 import SampleDataNotice from '../components/ui/SampleDataNotice.jsx';
 import MonthlyHeatmap from '../components/charts/MonthlyHeatmap.jsx';
 import DistributionBars from '../components/charts/DistributionBars.jsx';
-import { getStrategy, PREVIEW_NGN_PER_USD } from '../data/strategies.js';
+import { useShowcase } from '../lib/showcase.js';
 import { formatMoney, formatPct } from '../lib/format.js';
 import NotFound from './NotFound.jsx';
 
@@ -84,7 +84,8 @@ function YourAmount({ s }) {
 
 export default function StrategyDetail() {
   const { slug } = useParams();
-  const s = getStrategy(slug);
+  const { strategies, ngnPerUsd } = useShowcase();
+  const s = strategies.find((x) => x.slug === slug);
   const [range, setRange] = useState('All');
 
   const equity = useMemo(() => {
@@ -99,7 +100,7 @@ export default function StrategyDetail() {
   if (!s) return <NotFound />;
   const monthly = s.plans.find((p) => p.interval === 'monthly');
   const quarterly = s.plans.find((p) => p.interval === 'quarterly');
-  const ngn = (cents) => formatMoney(Math.round((cents / 100) * PREVIEW_NGN_PER_USD) * 100, 'NGN');
+  const ngn = (cents) => formatMoney(Math.round((cents / 100) * ngnPerUsd) * 100, 'NGN');
   const trades = s.recentTrades;
 
   return (

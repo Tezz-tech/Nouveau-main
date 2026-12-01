@@ -19,6 +19,11 @@ export function publicRouter() {
       // Empty means everyone. Used to trim the country list at sign-up.
       allowedCountries: s.allowedCountries,
       riskToleranceMode: s.riskToleranceMode,
+      usdNgnRate: s.usdNgnRate,
+      recommendedBroker:
+        s.recommendedBrokerName && s.recommendedBrokerUrl
+          ? { name: s.recommendedBrokerName, url: s.recommendedBrokerUrl }
+          : null,
     });
   });
 

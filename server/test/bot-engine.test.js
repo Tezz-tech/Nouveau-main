@@ -293,6 +293,12 @@ describe('gateway: config and signals', () => {
     expect(capped.body.allowed).toBe(true);
     expect(capped.body.verdict.source).toBe('rules_only');
     expect(capped.body.verdict.reason).toMatch(/not available|cap/i);
+    // the admins are told once (every admin gets one), not again on the next signal
+    const { Notification } = await import('../src/models/Notification.js');
+    const told = await Notification.countDocuments({ type: 'admin.ai_cap' });
+    expect(told).toBeGreaterThan(0);
+    await bot.post('/signals/claim', { barTime: nextBar(), signal: sig() });
+    expect(await Notification.countDocuments({ type: 'admin.ai_cap' })).toBe(told);
   });
 });
 
@@ -431,5 +437,21 @@ describe('the whole loop: real engine against the real gateway', () => {
     // running it again on the same bar does nothing
     expect((await runOnce({ gw, executor: paperExecutor(), now })).status).toBe('already_handled');
     expect(await BotSignal.countDocuments()).toBe(1);
+  });
+});
+
+describe('the demo bot', () => {
+  it('sets up approved rules, a paper bot and fresh credentials, and can run twice', async () => {
+    const { ensureDemoBot } = await import('../src/services/demoBot.js');
+    await setup();
+    const a = await ensureDemoBot();
+    const bot = await Bot.findById(a.botId);
+    expect(bot.mode).toBe('paper');
+    const def = await StrategyDef.findById(bot.strategyDef);
+    expect(def.status).toBe('approved');
+    const b = await ensureDemoBot();
+    expect(b.botId).toBe(a.botId);
+    expect(b.apiKey).not.toBe(a.apiKey); // credentials are rotated each time
+    expect(await StrategyDef.countDocuments({ name: def.name })).toBe(1);
   });
 });

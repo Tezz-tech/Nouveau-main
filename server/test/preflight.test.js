@@ -14,6 +14,8 @@ const good = {
   METAAPI_MODE: 'live',
   PAYSTACK_MODE: 'live',
   NOWPAYMENTS_MODE: 'live',
+  AI_MODE: 'live',
+  GEMINI_MODEL: 'gemini-2.5-flash',
   PAYSTACK_SECRET_KEY: 'sk_live_abc',
   NOWPAYMENTS_SANDBOX: false,
   MAIL_MODE: 'smtp',

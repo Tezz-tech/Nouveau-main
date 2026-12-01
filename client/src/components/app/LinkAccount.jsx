@@ -5,6 +5,7 @@ import { get, post } from '../../lib/api.js';
 import { useSocketEvent } from '../../lib/socket.js';
 import Button from '../ui/Button.jsx';
 import { formatMoney } from '../../lib/format.js';
+import { usePublicSettings } from '../../lib/policy.js';
 
 const STEPS = [
   ['deploying', 'Setting up your connection'],
@@ -160,6 +161,7 @@ export function LinkProgress({ accountId }) {
 export function LinkAccountForm() {
   const qc = useQueryClient();
   const [accountId, setAccountId] = useState(null);
+  const broker = usePublicSettings().data?.recommendedBroker;
   const link = useMutation({
     mutationFn: (body) => post('/accounts', body),
     onSuccess: (d) => {
@@ -177,6 +179,20 @@ export function LinkAccountForm() {
         it. The read-only investor password is not enough, because copied trades have to be placed.
         We do not store it, and you can disconnect at any time.
       </p>
+      {!accountId && broker && (
+        <p className="mt-3 max-w-xl text-sm text-ink-400">
+          No broker account yet? You can open one with{' '}
+          <a
+            href={broker.url}
+            target="_blank"
+            rel="noopener noreferrer sponsored"
+            className="text-gold-400 underline"
+          >
+            {broker.name}
+          </a>
+          , a broker we have tested with. It is a suggestion, not a requirement.
+        </p>
+      )}
       {!accountId && (
         <form
           className="mt-5 grid gap-4 sm:grid-cols-2"

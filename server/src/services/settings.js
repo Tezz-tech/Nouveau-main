@@ -25,6 +25,11 @@ export const DEFAULTS = {
    * placeholders: a super admin should set them before the first fee run. NGN is derived from
    * usdNgnRate, and an account currency not listed here cannot be charged until it is added.
    */
+  /** How long a closed trade is held back before the public site shows it, in hours. */
+  publicTradesDelayHours: 24,
+  /** A broker the operator recommends to people who do not have an account yet (shown in the link flow). */
+  recommendedBrokerName: '',
+  recommendedBrokerUrl: '',
   /** The most any bot strategy may risk per trade, as a percentage of the master account. */
   botMaxRiskPct: 1,
   /** AI: the most to spend in a calendar month (USD), after which bots run on their rules alone. */

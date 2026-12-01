@@ -4,11 +4,13 @@ import Button from '../ui/Button.jsx';
 import Sparkline from '../ui/Sparkline.jsx';
 import PnlBadge from '../ui/PnlBadge.jsx';
 import SampleDataNotice from '../ui/SampleDataNotice.jsx';
-import { downsample, getStrategy } from '../../data/strategies.js';
+import { downsample } from '../../data/strategies.js';
+import { useShowcase } from '../../lib/showcase.js';
 import { formatPct } from '../../lib/format.js';
 
 export default function Hero() {
-  const s = getStrategy('gold-steady');
+  const { strategies } = useShowcase();
+  const s = strategies.find((x) => x.slug === 'gold-steady') ?? strategies[0];
   return (
     <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-14 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:pt-24">
       <div>

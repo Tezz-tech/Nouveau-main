@@ -88,9 +88,9 @@ These happen on a schedule. To speed them up use the demo customer, which alread
 
 - [ ] Sign in as `demo@nouveau.local`. Billing shows saved cards and subscriptions.
 - [ ] Turn auto-renew off and on. Read the wording.
-- [ ] Billing, Performance fees: statements appear after a month ends. To see one now, ask me to
-      add a "simulate a month" helper, or read the worked examples in `docs/FEES.md` and the
-      screenshots in `e2e/screenshots`.
+- [ ] Billing, Performance fees: statements appear after a month ends. To see one now, give the
+      demo customer a finished month of trades: `npm run simulate:month -w server -- demo@nouveau.local`
+      (it needs a running subscription, and is refused outside simulated mode). Then open Billing.
 
 ## 5. Accounts and security
 

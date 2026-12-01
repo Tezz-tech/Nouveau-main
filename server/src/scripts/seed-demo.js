@@ -68,7 +68,10 @@ for (const sample of generateStrategies()) {
   strategy.copiers = sample.copiers;
   strategy.stats = {
     ...sample.stats,
+    isSample: true,
     monthly: sample.monthly,
+    recentTrades: sample.recentTrades.map((t) => ({ ...t })),
+    distribution: sample.distribution,
     equity: sample.equity.filter((_, i) => i % step === 0).map((p) => ({ t: p.t, v: p.v })),
     updatedAt: new Date(),
   };

@@ -48,6 +48,10 @@ pause subscribers by itself: the bot's positions are on the master account and k
 
 ## Trying bots and predictions locally
 
+`npm run demo` already does all of this: it seeds, starts the API on simulated services, starts the demo
+bot (paper mode, mock AI, simulated prices) and the site. Sign in to the admin app, open **Strategy Studio**
+and **Bots** to watch it. The manual steps below are for running a bot against a database you set up yourself.
+
 1. Seed (`npm run seed:demo -w server`), sign in as an admin with 2FA, open **Bots**, create a bot for a
    strategy and copy the id, key and secret.
 2. `BOT_ID=... BOT_API_KEY=... BOT_SIGNING_SECRET=... node scripts/fake-bot.js` sends heartbeats and

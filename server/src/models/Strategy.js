@@ -65,6 +65,20 @@ const schema = new mongoose.Schema(
       worstMonth: monthSchema,
       monthly: [monthSchema],
       equity: [{ _id: false, t: Number, v: Number }],
+      /** The last closed trades (result as % of the account), shown on the public site after a delay. */
+      recentTrades: [
+        {
+          _id: false,
+          symbol: String,
+          side: String,
+          closedAt: Number, // seconds
+          pnlPct: Number,
+          holdMin: Number,
+        },
+      ],
+      distribution: [{ _id: false, from: Number, to: Number, count: Number }],
+      /** True only for the synthetic history written by the demo seed. The stats job clears it. */
+      isSample: Boolean,
       updatedAt: Date,
     },
   },

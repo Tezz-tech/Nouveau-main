@@ -100,7 +100,7 @@ Details, the verified-versus-unverified table and the mock triggers are in `docs
 - **Queue:** `inline` (in-process, no Redis) or `bullmq`. Job payloads never carry secrets.
 - **Realtime:** `/user` (per-user rooms) and `/admin` (2FA-verified admins), authenticated with the
   access token and the same database checks as HTTP. Redis adapter in production.
-- **Not built yet:**, bots and predictions.
+- Bots and predictions arrived in Phase 7; the trading engine and AI layer are described in `docs/BOT_ENGINE.md`.
 
 ## Phase 4: payments and subscription billing
 

@@ -65,7 +65,29 @@ http
     ),
   );
 
+// The trading bot runs here too (paper mode, simulated prices), so the whole chain is live in the demo:
+// rules -> AI review (mock) -> gateway -> predictions. It places no orders.
+const { ensureDemoBot } = await import(
+  pathToFileURL(path.join(root, 'server/src/services/demoBot.js')).href
+);
+const creds = await ensureDemoBot();
+const bot = spawn(process.execPath, [path.join(root, 'bots/src/cli.js')], {
+  env: {
+    ...process.env,
+    API_URL: `http://localhost:${process.env.PORT}`,
+    BOT_ID: creds.botId,
+    BOT_API_KEY: creds.apiKey,
+    BOT_SIGNING_SECRET: creds.signingSecret,
+    EXECUTOR: 'paper',
+    TICK_SECONDS: process.env.BOT_TICK_SECONDS ?? '10',
+    BOT_VERBOSE: process.env.BOT_VERBOSE ?? '',
+  },
+  stdio: ['ignore', 'inherit', 'inherit'],
+});
+bot.on('exit', (code) => console.log('[e2e] bot engine exited', code));
+
 const stop = async () => {
+  bot.kill();
   await mongo.stop();
   process.exit(0);
 };

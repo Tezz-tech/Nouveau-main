@@ -805,3 +805,22 @@ describe('settings', () => {
     expect(q1.fee).toBe(25_000);
   });
 });
+
+describe('simulate a month (development helper)', () => {
+  it('issues a real statement for a finished month, and only once', async () => {
+    const { simulateMonth } = await import('../src/services/simulateMonth.js');
+    const { activeSubscription } = await import('./helpers/trading.js');
+    const ctx = useTradingEnv.ctx ?? {};
+    const { strategy } = await createWorld();
+    const s = await sessionFor();
+    await activeSubscription(ctx, s, strategy);
+    const now = new Date(Date.UTC(2026, 5, 10));
+    const first = await simulateMonth({ email: s.user.email, now });
+    expect(first.statements).toHaveLength(1);
+    expect(first.statements[0]).toMatchObject({ period: '2026-05', tradeCount: 12 });
+    expect(['due', 'no_fee']).toContain(first.statements[0].status);
+    const again = await simulateMonth({ email: s.user.email, now });
+    expect(again.skipped).toBe('already simulated');
+    expect(await FeeStatement.countDocuments()).toBe(1);
+  });
+});

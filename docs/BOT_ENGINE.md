@@ -135,3 +135,23 @@ marks it offline after 90 seconds of silence and alerts admins.
 | `GET /bars?symbol&timeframe&count` | recent **closed** bars from the platform's price feed                                      |
 | `POST /signals/claim`              | report a fired signal; returns `allowed`, `riskPct`, `confidence`, the verdict, or why not |
 | `POST /signals/:id/finish`         | record what the bot did (`published`, `ordered`, `order_failed`, `skipped_risk`)           |
+
+## Everything connected, nothing waiting
+
+- `npm run demo` starts the API on simulated services, seeds strategies and a **demo bot** (paper mode, approved
+  rules, mock AI), starts the bot process, and starts the site. Open the admin app, Strategy Studio, to watch signals,
+  AI verdicts and published predictions appear. It places no orders.
+- The marketing site reads each strategy's real cached track record from `GET /api/strategies/showcase` (closed trades
+  held back by Settings > "Hold back closed trades", default 24 hours). Until a strategy has a record of its own, or
+  while the demo seed's synthetic history is in place, the site shows its "sample data" notice automatically.
+- Admin > Bots shows each bot's master account balance, equity and floating result, read live from the broker connection.
+- Admin > Settings holds the bot risk cap, the AI budget and prices, the public-trade delay and a recommended broker.
+  The broker is suggested to people linking an account, with wording that it is a suggestion.
+- `npm run simulate:month -w server -- demo@nouveau.local` gives a demo subscriber a finished month of trades and issues a
+  performance-fee statement (simulated services only).
+- When the AI budget runs out, every admin is notified once for that month and bots continue on rules alone.
+
+What stays empty on purpose is the keys, set in the environment: `METAAPI_TOKEN`, `PAYSTACK_SECRET_KEY`,
+`NOWPAYMENTS_API_KEY` and `NOWPAYMENTS_IPN_SECRET`, `GEMINI_API_KEY`, `SMTP_URL`, and the bot's own `BOT_ID`,
+`BOT_API_KEY`, `BOT_SIGNING_SECRET` (shown once when you create the bot). Switching each `*_MODE` to `live` makes that
+part real; `npm run preflight -w server` tells you what is still staged.

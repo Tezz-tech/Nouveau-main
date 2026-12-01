@@ -1,13 +1,14 @@
 import Reveal from '../ui/Reveal.jsx';
 import PnlBadge from '../ui/PnlBadge.jsx';
 import SampleDataNotice from '../ui/SampleDataNotice.jsx';
-import { getStrategies } from '../../data/strategies.js';
+import { useShowcase } from '../../lib/showcase.js';
 import { formatMoney, formatPct } from '../../lib/format.js';
 
 const EXAMPLE_NGN = 500_000;
 
 /** The honest-numbers section: worst month and biggest drop, in naira, for every strategy. */
 export default function RiskSection() {
+  const { strategies } = useShowcase();
   return (
     <section className="mx-auto max-w-6xl px-4 py-20 sm:px-8" aria-labelledby="risk-title">
       <Reveal>
@@ -43,7 +44,7 @@ export default function RiskSection() {
             </tr>
           </thead>
           <tbody className="divide-y divide-navy-700 tabular-nums">
-            {getStrategies().map((s) => {
+            {strategies.map((s) => {
               const loss = Math.round(EXAMPLE_NGN * (s.stats.worstMonth.pct / 100)) * 100;
               return (
                 <tr key={s.slug}>

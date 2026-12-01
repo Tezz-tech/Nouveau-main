@@ -1,4 +1,4 @@
-import { getStrategies } from '../../data/strategies.js';
+import { useShowcase } from '../../lib/showcase.js';
 import { formatPct } from '../../lib/format.js';
 import { ArrowUp, ArrowDown } from '../ui/icons.jsx';
 
@@ -24,14 +24,15 @@ function Item({ name, t, hidden }) {
 
 /** Recent closed trades scrolling past. Losses are included. Static and scrollable under reduced motion. */
 export default function TradeTicker() {
-  const items = getStrategies().flatMap((s) =>
+  const { strategies, sample } = useShowcase();
+  const items = strategies.flatMap((s) =>
     s.recentTrades.slice(0, 6).map((t) => ({ name: s.name, t })),
   );
   // Interleave strategies so the strip reads as a mix.
   items.sort((a, b) => (a.t.closedAt % 97) - (b.t.closedAt % 97));
   return (
     <section
-      aria-label="Sample recent closed trades"
+      aria-label={sample ? 'Sample recent closed trades' : 'Recent closed trades'}
       className="border-y border-navy-700 bg-navy-900/50 py-3"
     >
       <div className="overflow-x-auto motion-reduce:overflow-x-auto [scrollbar-width:none]">
@@ -45,7 +46,9 @@ export default function TradeTicker() {
         </ul>
       </div>
       <p className="mx-auto mt-2 max-w-6xl px-4 text-xs text-ink-400 sm:px-8">
-        Sample trades, shown with wins and losses. Not real results.
+        {sample
+          ? 'Sample trades, shown with wins and losses. Not real results.'
+          : 'Real closed trades from the strategies, wins and losses, shown after a delay. Past results do not predict future ones.'}
       </p>
     </section>
   );

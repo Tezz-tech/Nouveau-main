@@ -9,6 +9,8 @@ import { Payment } from '../models/Payment.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { Setting } from '../models/Setting.js';
 import { Bot } from '../models/Bot.js';
+import { MasterAccount } from '../models/MasterAccount.js';
+import { getMetaApi } from '../integrations/metaapi/index.js';
 import { audit } from './audit.js';
 import { getSettings } from './settings.js';
 import { revokeAllSessions, signImpersonationToken } from './tokens.js';
@@ -374,5 +376,30 @@ export async function getContent(doc) {
 }
 
 export async function botsWithStrategies() {
-  return Bot.find().populate('strategy', 'name').sort({ createdAt: -1 });
+  return Bot.find().populate('strategy', 'name masterAccount').sort({ createdAt: -1 });
+}
+
+/**
+ * The master account behind a bot's strategy, read live from the broker connection: balance,
+ * equity and what is floating. Null when there is no master, or the connection is down (the page
+ * then says it could not be read, rather than showing a stale number).
+ */
+export async function masterSummary(bot) {
+  const id = bot.strategy?.masterAccount;
+  if (!id) return null;
+  const master = await MasterAccount.findById(id);
+  if (!master?.metaApiAccountId) return null;
+  try {
+    const info = await getMetaApi().getAccountInfo(master.metaApiAccountId);
+    return {
+      label: master.label,
+      currency: info.currency,
+      balance: info.balance,
+      equity: info.equity,
+      floating: Math.round((info.equity - info.balance) * 100) / 100,
+      readAt: new Date(),
+    };
+  } catch {
+    return { label: master.label, unavailable: true };
+  }
 }

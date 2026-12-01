@@ -43,6 +43,62 @@ export const listPublicStrategies = async () =>
     publicStrategy,
   );
 
+/**
+ * The marketing site's view of each live strategy: the track record the strategy has really
+ * produced, in one payload. Closed trades are held back by the delay setting so the public page
+ * never shows a trade a copier could still be in. A strategy with no track record yet is left out.
+ */
+export async function showcase(now = new Date()) {
+  const { getSettings } = await import('./settings.js');
+  const { drawdownSeries } = await import('@nouveau/shared/stats');
+  const delayS = (await getSettings()).publicTradesDelayHours * 3600;
+  const cutoff = Math.floor(now.getTime() / 1000) - delayS;
+  const rows = await Strategy.find({ status: 'live', visibility: 'public' }).sort({ riskLevel: 1 });
+  return rows
+    .map((row) => {
+      const s = row.toObject();
+      const st = s.stats ?? {};
+      if (!st.equity?.length || !st.trades) return null;
+      return {
+        slug: s.slug,
+        sample: Boolean(st.isSample),
+        name: s.name,
+        tagline: s.tagline,
+        riskLevel: s.riskLevel,
+        markets: s.markets,
+        style: s.style,
+        timeframe: s.timeframe,
+        minBalanceUsd: Math.round((s.minAccountBalanceUsdCents ?? 0) / 100),
+        plans: s.plans.map((p) => ({ interval: p.interval, priceUsdCents: p.priceUsdCents })),
+        performanceFeePct: s.performanceFeePct,
+        copiers: s.copiers,
+        whatItDoes: s.whatItDoes,
+        badMonth: s.badMonth,
+        equity: st.equity,
+        drawdown: drawdownSeries(st.equity),
+        monthly: st.monthly ?? [],
+        distribution: st.distribution ?? [],
+        recentTrades: (st.recentTrades ?? [])
+          .filter((t) => t.closedAt <= cutoff)
+          .sort((a, b) => b.closedAt - a.closedAt)
+          .slice(0, 12),
+        stats: {
+          totalReturnPct: st.totalReturnPct,
+          last12MonthsReturnPct: st.last12MonthsReturnPct,
+          maxDrawdownPct: st.maxDrawdownPct,
+          winRatePct: st.winRatePct,
+          profitFactor: st.profitFactor,
+          trades: st.trades,
+          avgHoldMin: st.avgHoldMin,
+          bestMonth: st.bestMonth,
+          worstMonth: st.worstMonth,
+          profitableMonthsPct: st.profitableMonthsPct,
+        },
+      };
+    })
+    .filter(Boolean);
+}
+
 export async function getPublicStrategy(slug) {
   const s = await Strategy.findOne({
     slug,

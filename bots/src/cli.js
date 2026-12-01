@@ -47,6 +47,7 @@ if (EXECUTOR === 'metaapi') {
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 const VERSION = 'engine-1.0';
 const every = Number(process.env.TICK_SECONDS ?? 30) * 1000;
+const VERBOSE = process.env.BOT_VERBOSE === '1';
 let busy = false;
 
 async function tick() {
@@ -55,7 +56,8 @@ async function tick() {
   try {
     await heartbeat({ gw, executor, version: VERSION });
     const out = await runOnce({ gw, executor, log });
-    if (!['no_signal', 'waiting', 'already_handled'].includes(out.status)) log(out);
+    if (VERBOSE || !['no_signal', 'waiting', 'stale', 'already_handled'].includes(out.status))
+      log(out);
   } catch (err) {
     log('tick failed:', err.message);
     await gw

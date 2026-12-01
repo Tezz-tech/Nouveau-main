@@ -62,6 +62,9 @@ export function Settings() {
             paymentWindowMinutes: num(f, 'paymentWindowMinutes'),
             feeDueDays: num(f, 'feeDueDays'),
             feePeriodMonths: num(f, 'feePeriodMonths'),
+            publicTradesDelayHours: num(f, 'publicTradesDelayHours'),
+            recommendedBrokerName: String(f.get('recommendedBrokerName') ?? ''),
+            recommendedBrokerUrl: String(f.get('recommendedBrokerUrl') ?? ''),
             botMaxRiskPct: num(f, 'botMaxRiskPct'),
             aiMonthlyCapUsd: num(f, 'aiMonthlyCapUsd'),
             aiPriceInPerMillionUsd: num(f, 'aiPriceInPerMillionUsd'),
@@ -102,6 +105,40 @@ export function Settings() {
             <p className="mt-2 text-xs text-gold-400">
               These are set by hand. Fees in a currency not listed here cannot be charged until it
               is added.
+            </p>
+          </Panel>
+          <Panel title="Public site and broker suggestion">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="text-sm text-ink-400">
+                Hold back closed trades on the public site (hours)
+                <input
+                  name="publicTradesDelayHours"
+                  type="number"
+                  min="0"
+                  defaultValue={s.publicTradesDelayHours}
+                  className={field}
+                />
+              </label>
+              <label className="text-sm text-ink-400">
+                Recommended broker name
+                <input
+                  name="recommendedBrokerName"
+                  defaultValue={s.recommendedBrokerName}
+                  className={field}
+                />
+              </label>
+              <label className="text-sm text-ink-400">
+                Recommended broker link (https)
+                <input
+                  name="recommendedBrokerUrl"
+                  defaultValue={s.recommendedBrokerUrl}
+                  className={field}
+                />
+              </label>
+            </div>
+            <p className="mt-2 text-xs text-ink-400">
+              The broker is suggested, with a disclosure that it is a suggestion, to people linking
+              an account. Leave both empty to show nothing.
             </p>
           </Panel>
           <Panel title="Trading bots and AI">

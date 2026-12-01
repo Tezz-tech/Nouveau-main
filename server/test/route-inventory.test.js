@@ -46,6 +46,7 @@ const PUBLIC = {
   'POST /api/auth/reset-password': 'emailed one-time token',
   'POST /api/auth/unlock': 'emailed one-time token',
   'GET /api/strategies': 'public marketplace (stats only)',
+  'GET /api/strategies/showcase': 'public site: real track records, closed trades delayed',
   'GET /api/strategies/:slug': 'public strategy page',
   'GET /api/public': 'footer text, maintenance flag, allowed countries',
   'GET /api/public/content/:doc': 'legal pages',

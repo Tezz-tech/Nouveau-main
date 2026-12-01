@@ -108,6 +108,11 @@ needed, but NOWPayments can supply theirs if you want one.
 Each bot needs `https://api.your-domain.com/api/bot/v1` and its three credentials (create it under
 Admin, Bots). The contract is in `docs/BOT_CONTRACT.md`. Test with `scripts/fake-bot.js` first.
 
+The real trading bot is the `bots/` worker (`render.yaml`, service `nouveau-bot-gold`; image `bots/Dockerfile`).
+On the API set `AI_MODE=live` and `GEMINI_API_KEY`; on the worker set `API_URL`, `BOT_ID`, `BOT_API_KEY` and
+`BOT_SIGNING_SECRET`. It starts in paper mode (`EXECUTOR=paper`). Follow the staged path in
+`docs/BOT_ENGINE.md` before changing it, and enter the current Gemini prices in Admin > Settings.
+
 ## Running more than one API instance
 
 The API is stateless: sessions are in MongoDB, rate limits and sockets use Redis (the Socket.io Redis

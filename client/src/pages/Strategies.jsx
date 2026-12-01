@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import StrategyCard from '../components/marketing/StrategyCard.jsx';
 import SampleDataNotice from '../components/ui/SampleDataNotice.jsx';
 import RiskWarning from '../components/ui/RiskWarning.jsx';
-import { getStrategies } from '../data/strategies.js';
+import { useShowcase } from '../lib/showcase.js';
 
 const SORTS = {
   popular: ['Most copied', (a, b) => b.copiers - a.copiers],
@@ -19,7 +19,7 @@ const chip = (on) =>
   `min-h-11 rounded-full border px-4 text-sm transition duration-fast ${on ? 'border-gold-500 bg-gold-500/10 text-ink-100' : 'border-navy-700 text-ink-400 hover:border-navy-500 hover:text-ink-100'}`;
 
 export default function Strategies() {
-  const all = getStrategies();
+  const { strategies: all } = useShowcase();
   const [params, setParams] = useSearchParams();
   const risks = (params.get('risk') ?? '').split(',').filter(Boolean).map(Number);
   const market = params.get('market') ?? '';

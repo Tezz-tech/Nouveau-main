@@ -87,10 +87,11 @@ verified with a TOTP code (otherwise `403 two_factor_required`).
 
 ## Strategies (public) `/api/strategies`
 
-| Method | Path     | Notes                                                                                      |
-| ------ | -------- | ------------------------------------------------------------------------------------------ |
-| GET    | `/`      | Live strategies with cached stats. Never exposes the master account, CopyFactory id or bot |
-| GET    | `/:slug` | One strategy (live or paused)                                                              |
+| Method | Path        | Notes                                                                                                                                                                                                                                               |
+| ------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/`         | Live strategies with cached stats. Never exposes the master account, CopyFactory id or bot                                                                                                                                                          |
+| GET    | `/:slug`    | One strategy (live or paused)                                                                                                                                                                                                                       |
+| GET    | `/showcase` | What the marketing pages show: each strategy's real cached track record (equity, drawdown, monthly, distribution, closed trades older than the delay setting). `sample: true` only for demo-seeded data. Strategies with no record yet are left out |
 
 ## Accounts `/api/accounts` (signed in)
 
@@ -200,11 +201,11 @@ full access who accepted the disclaimer.
 
 ## Public `/api/public` (no sign-in)
 
-| Method | Path            | Notes                                                                                               |
-| ------ | --------------- | --------------------------------------------------------------------------------------------------- |
-| GET    | `/`             | `regulatorText, maintenanceMode, allowedCountries, riskToleranceMode`                               |
-| GET    | `/content/:doc` | A super admin's edited legal page (`terms, privacy, refunds, risk-disclosure`), or `markdown: null` |
-| GET    | `/track-record` | Settled predictions only, with every loss and expiry                                                |
+| Method | Path            | Notes                                                                                                                     |
+| ------ | --------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/`             | `regulatorText, maintenanceMode, allowedCountries, riskToleranceMode, usdNgnRate, recommendedBroker ({name,url} or null)` |
+| GET    | `/content/:doc` | A super admin's edited legal page (`terms, privacy, refunds, risk-disclosure`), or `markdown: null`                       |
+| GET    | `/track-record` | Settled predictions only, with every loss and expiry                                                                      |
 
 ## Identity `/api/kyc` (signed in)
 
@@ -214,7 +215,16 @@ full access who accepted the disclaimer.
 ## Bot Gateway `/api/bot/v1`
 
 Signed requests from bots: `POST /heartbeat`, `GET /control`, `POST /events`, `POST /predictions`,
-`POST /predictions/:id/invalidate`, `GET /market`. See `docs/BOT_CONTRACT.md`.
+`POST /predictions/:id/invalidate`, `GET /market`. The trading engine adds `GET /config`, `GET /bars`,
+`POST /signals/claim`, `POST /signals/:id/finish` (see `docs/BOT_ENGINE.md`). See `docs/BOT_CONTRACT.md`.
+
+### Strategy Studio (admin, `/api/admin/studio/...`)
+
+`GET /studio/meta`, `GET|POST /studio/defs`, `GET|PUT|DELETE /studio/defs/:id`, `POST /studio/validate`,
+`POST /studio/defs/:id/backtest`, `POST /studio/defs/:id/approve` (super admin), `POST /studio/ai/draft`,
+`POST /studio/defs/:id/ai/critique`, `GET /studio/ai/usage`, `GET /studio/signals`,
+`GET|POST /studio/events`, `DELETE /studio/events/:id`; and on bots: `POST /bots/:id/rules`,
+`POST /bots/:id/mode` (super admin, typed confirmation for demo and live).
 
 ## Notifications `/api/notifications` (signed in)
 

@@ -4,6 +4,7 @@ import { get, post } from '../../lib/api.js';
 import { useSocketEvent } from '../../lib/socket.js';
 import Button from '../../components/ui/Button.jsx';
 import StatusPill from '../../components/ui/StatusPill.jsx';
+import { Link } from 'react-router-dom';
 import { PageHeader, Panel, Tag, TypedConfirm, field, when } from '../../components/admin/ui.jsx';
 
 const TONE = { online: 'live', degraded: 'pending', offline: 'error' };
@@ -90,6 +91,13 @@ function BotCard({ b, onChange }) {
             {b.heartbeat?.equity != null ? ` · equity ${b.heartbeat.equity}` : ''}
           </p>
           {b.heartbeat?.message && <p className="text-xs text-gold-400">{b.heartbeat.message}</p>}
+          {b.master && (
+            <p className="text-xs text-ink-400">
+              {b.master.unavailable
+                ? `Master account ${b.master.label}: could not be read right now.`
+                : `Master account ${b.master.label}: balance ${b.master.balance} ${b.master.currency}, equity ${b.master.equity}, floating ${b.master.floating > 0 ? '+' : ''}${b.master.floating}`}
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <StatusPill tone={TONE[b.status]}>{b.status}</StatusPill>
@@ -201,7 +209,11 @@ export default function Bots() {
       <PageHeader
         title="Bots and kill switches"
         hint="Bots must read their control settings before opening any trade. A halt also pauses every subscriber on that strategy."
-      />
+      >
+        <Link to="/admin/studio" className="text-sm text-gold-400 underline">
+          Write and assign rules in the Strategy Studio
+        </Link>
+      </PageHeader>
       <Panel title="Global kill switch">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-ink-400">

@@ -75,6 +75,12 @@ export const settingsPatchSchema = z
     allowedCountries: z.array(z.string().length(2).toUpperCase()).max(250),
     kycRequired: z.boolean(),
     botMaxRiskPct: z.number().min(0.1).max(5),
+    publicTradesDelayHours: z.number().int().min(0).max(720),
+    recommendedBrokerName: z.string().trim().max(60),
+    recommendedBrokerUrl: z.union([
+      z.literal(''),
+      z.string().trim().url().max(300).startsWith('https://'),
+    ]),
     aiMonthlyCapUsd: z.number().min(0).max(100_000),
     aiPriceInPerMillionUsd: z.number().min(0).max(1000),
     aiPriceOutPerMillionUsd: z.number().min(0).max(1000),

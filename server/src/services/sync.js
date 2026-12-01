@@ -15,6 +15,7 @@ import {
   bestWorstMonth,
   profitFactor,
   winRate,
+  histogram,
 } from '@nouveau/shared/stats';
 import { notify } from './notify.js';
 import { publicAccount, toMinor } from './accounts.js';
@@ -377,6 +378,17 @@ export async function recalcStrategyStats(strategy, { now = new Date(), minTrade
     worstMonth: worst,
     monthly,
     equity: curve.filter((_, i) => i % Math.max(1, Math.floor(curve.length / 400)) === 0),
+    recentTrades: trades.slice(-30).map((t) => {
+      const i = trades.indexOf(t);
+      return {
+        symbol: t.symbol,
+        side: t.side === 'sell' ? 'sell' : 'buy',
+        closedAt: Math.floor(t.closeTime.getTime() / 1000),
+        pnlPct: pnlPct[i],
+        holdMin: Math.round((t.closeTime - t.openTime) / MIN),
+      };
+    }),
+    distribution: histogram(pnlPct, 0.25),
     updatedAt: now,
   };
   await strategy.save();

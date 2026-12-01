@@ -83,6 +83,19 @@ export function preflight(env) {
   if (env.NOWPAYMENTS_MODE === 'live' && env.NOWPAYMENTS_SANDBOX)
     add('warn', 'NOWPAYMENTS_SANDBOX', 'Sandbox is on. Real crypto will not be taken.');
 
+  // The AI layer. Mock answers are placeholders: fine to try the flow, never for real trading decisions.
+  env.AI_MODE === 'live'
+    ? add(
+        'ok',
+        'AI_MODE',
+        `live (${env.GEMINI_MODEL}). Set the real AI prices and monthly cap in Admin > Settings.`,
+      )
+    : add(
+        'warn',
+        'AI_MODE',
+        'mock. Bots run on their rules with placeholder AI answers. Set AI_MODE=live and GEMINI_API_KEY to use Gemini.',
+      );
+
   // Mail.
   env.MAIL_MODE === 'smtp' && env.SMTP_URL
     ? add('ok', 'MAIL_MODE', 'SMTP configured.')

@@ -6,7 +6,7 @@ import FaqList from '../components/marketing/FaqList.jsx';
 import FeeExample from '../components/marketing/FeeExample.jsx';
 import { STEPS } from '../components/marketing/HowItWorksStory.jsx';
 import SampleDataNotice from '../components/ui/SampleDataNotice.jsx';
-import { getStrategies, PREVIEW_NGN_PER_USD } from '../data/strategies.js';
+import { useShowcase } from '../lib/showcase.js';
 import { formatMoney } from '../lib/format.js';
 
 function Page({ eyebrow, title, intro, children, narrow = true }) {
@@ -106,7 +106,8 @@ export function HowItWorks() {
 }
 
 export function Pricing() {
-  const ngn = (cents) => formatMoney(Math.round((cents / 100) * PREVIEW_NGN_PER_USD) * 100, 'NGN');
+  const { strategies, ngnPerUsd } = useShowcase();
+  const ngn = (cents) => formatMoney(Math.round((cents / 100) * ngnPerUsd) * 100, 'NGN');
   return (
     <Page
       narrow={false}
@@ -130,7 +131,7 @@ export function Pricing() {
               </tr>
             </thead>
             <tbody className="divide-y divide-navy-700">
-              {getStrategies().map((s) => {
+              {strategies.map((s) => {
                 const m = s.plans.find((p) => p.interval === 'monthly').priceUsdCents;
                 const q = s.plans.find((p) => p.interval === 'quarterly').priceUsdCents;
                 return (
@@ -161,8 +162,8 @@ export function Pricing() {
         <div className="mt-4 space-y-3">
           <p className="text-xs text-ink-400">
             Prices are set in US dollars. Naira amounts use a preview rate of ₦
-            {PREVIEW_NGN_PER_USD.toLocaleString('en')} per $1; the exact amount, at that day’s rate,
-            is shown before you pay.
+            {ngnPerUsd.toLocaleString('en')} per $1; the exact amount, at that day’s rate, is shown
+            before you pay.
           </p>
           <SampleDataNotice />
         </div>

@@ -5,7 +5,10 @@ import { env } from '../config/env.js';
 import { AppError } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
 import { AiCall } from '../models/BotEngine.js';
+import { Setting } from '../models/Setting.js';
+import { User } from '../models/User.js';
 import { getSettings } from './settings.js';
+import { notify } from './notify.js';
 
 /**
  * The AI layer (Google Gemini). It is an ADVISER, never a trader:
@@ -195,16 +198,42 @@ const cost = (usage, s) =>
   (usage.prompt / 1e6) * s.aiPriceInPerMillionUsd +
   (usage.output / 1e6) * s.aiPriceOutPerMillionUsd;
 
+/** Tell the admins, once a month, that the AI budget ran out and bots are on rules alone. */
+async function alertCapReached(capUsd) {
+  const month = new Date().toISOString().slice(0, 7);
+  const row = await Setting.findOne({ key: 'aiCapAlertedMonth' });
+  if (row?.value === month) return;
+  await Setting.updateOne({ key: 'aiCapAlertedMonth' }, { value: month }, { upsert: true });
+  const admins = await User.find({
+    role: { $in: ['admin', 'super_admin'] },
+    status: 'active',
+  }).select('_id');
+  await Promise.all(
+    admins.map((a) =>
+      notify(a._id, {
+        type: 'admin.ai_cap',
+        title: `The AI budget (${capUsd} USD) is used up for ${month}`,
+        body: 'Bots keep trading on their rules alone until next month, or until you raise the cap in Settings.',
+        email: true,
+      }),
+    ),
+  );
+}
+
 /** Run one AI call with the cap, the schema check and the log around it. */
 async function run({ kind, bot, user, summary, system, prompt, schema, input }) {
   const s = await getSettings();
   const adapter = getAi();
   const { usd, capUsd } = await monthSpend();
-  if (usd >= capUsd)
+  if (usd >= capUsd) {
+    await alertCapReached(capUsd).catch((err) =>
+      logger.warn({ err: err.message }, 'AI cap alert failed'),
+    );
     throw new AiUnavailable(
       'cap_reached',
       `The monthly AI budget (${capUsd} USD) is used up. Bots are running on their rules alone.`,
     );
+  }
   const base = { kind, bot, user, model: adapter.model, mode: adapter.kind, summary };
   try {
     const res = await adapter.call({ kind, input, system, prompt, schema });

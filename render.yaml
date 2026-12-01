@@ -18,6 +18,8 @@ services:
       - { key: METAAPI_MODE, value: live }
       - { key: PAYSTACK_MODE, value: live }
       - { key: NOWPAYMENTS_MODE, value: live }
+      - { key: AI_MODE, value: live }
+      - { key: GEMINI_MODEL, value: gemini-2.5-flash }
       - { key: MAIL_MODE, value: smtp }
       - { key: ADMIN_MFA_MAX_AGE_HOURS, value: 12 }
       - { key: CLIENT_ORIGINS, sync: false } # https://app.your-domain.com
@@ -32,6 +34,8 @@ services:
       - { key: PAYSTACK_SECRET_KEY, sync: false }
       - { key: NOWPAYMENTS_API_KEY, sync: false }
       - { key: NOWPAYMENTS_IPN_SECRET, sync: false }
+      - { key: GEMINI_API_KEY, sync: false }
+      - { key: NEWS_FEEDS, sync: false } # optional, comma-separated RSS/Atom URLs
       - { key: SMTP_URL, sync: false }
       - { key: MAIL_FROM, sync: false }
 
