@@ -47,7 +47,15 @@ export async function prepareDemoStory() {
     passwordHash: await hashPassword(DEMO_INVESTOR.password),
     userType: 'non_trader',
     experienceMode: 'autopilot',
-    onboarding: { riskResult: 'medium' },
+    onboarding: {
+      goal: 'steady',
+      amount: 500000,
+      amountCurrency: 'NGN',
+      riskResult: 'medium',
+      riskAt: new Date(),
+      tourSeenAt: new Date(),
+      completedAt: new Date(),
+    },
     acceptances: Object.entries(CURRENT_DISCLOSURES).map(([doc, version]) => ({
       doc,
       version,

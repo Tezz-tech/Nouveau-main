@@ -33,8 +33,10 @@ const schema = z.object({
   ENCRYPTION_KEYS: z.string().optional(),
 
   // Mail
-  MAIL_MODE: z.enum(['console', 'smtp', 'resend']).default('console'),
+  MAIL_MODE: z.enum(['console', 'smtp', 'resend', 'off']).default('console'),
   RESEND_API_KEY: z.string().optional(),
+  // Rate limits protect the API from floods. `off` is for local demos and recordings only.
+  RATE_LIMITS: z.enum(['on', 'off']).default('on'),
   MAIL_FROM: z.string().default('Nouveau <no-reply@nouveau.local>'),
   SMTP_URL: z.string().optional(),
 
@@ -132,6 +134,10 @@ export function loadEnv(source = process.env) {
       'Invalid environment configuration:\n  SMTP_URL is required when MAIL_MODE=smtp',
     );
   }
+  if (prod && env.RATE_LIMITS === 'off')
+    throw new Error(
+      'Invalid environment configuration:\n  RATE_LIMITS=off is not allowed in production',
+    );
   if (prod && env.MAIL_MODE === 'resend' && !env.RESEND_API_KEY) {
     throw new Error(
       'Invalid environment configuration:\n  RESEND_API_KEY is required when MAIL_MODE=resend',

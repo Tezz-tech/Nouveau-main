@@ -8,7 +8,8 @@ const router = Router();
 router.get('/health', (_req, res) => {
   const mongo = mongoState();
   const redis = redisState();
-  const ok = mongo === 'up' && redis === 'up';
+  // Redis only matters when the job queue uses it (production). A local run without it is healthy.
+  const ok = mongo === 'up' && (env.queueMode !== 'bullmq' || redis === 'up');
   res.status(ok || env.NODE_ENV !== 'production' ? 200 : 503).json({
     status: ok ? 'ok' : 'degraded',
     uptime: Math.round(process.uptime()),
@@ -17,6 +18,8 @@ router.get('/health', (_req, res) => {
       metaapi: env.METAAPI_MODE,
       paystack: env.PAYSTACK_MODE,
       nowpayments: env.NOWPAYMENTS_MODE,
+      ai: env.AI_MODE,
+      mail: env.MAIL_MODE,
     },
   });
 });

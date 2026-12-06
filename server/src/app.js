@@ -26,7 +26,9 @@ import { errorHandler, notFoundHandler } from './middleware/error.js';
 
 /** @param {{rateLimits?: boolean}} [opts] rate limits default on, except under test */
 export function createApp(opts = {}) {
-  const limiters = createLimiters(opts.rateLimits ?? env.NODE_ENV !== 'test');
+  const limiters = createLimiters(
+    opts.rateLimits ?? (env.NODE_ENV !== 'test' && env.RATE_LIMITS !== 'off'),
+  );
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -47,7 +49,7 @@ export function createApp(opts = {}) {
   app.use('/api/webhooks', webhooksRouter());
   // The bot gateway signs the exact bytes it sends, and identity documents are large: both bring
   // their own body parsers, so they come before the general one.
-  app.use('/api/bot/v1', limiters.global, botGatewayRouter());
+  app.use('/api/bot/v1', limiters.gateway, botGatewayRouter());
   app.use('/api/kyc', kycRouter(limiters));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());

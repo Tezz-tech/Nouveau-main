@@ -37,7 +37,13 @@ export function originGuard(req, _res, next) {
  */
 export function createLimiters(enabled) {
   const passthrough = (_req, _res, next) => next();
-  if (!enabled) return { global: passthrough, auth: passthrough, sensitive: passthrough };
+  if (!enabled)
+    return {
+      global: passthrough,
+      gateway: passthrough,
+      auth: passthrough,
+      sensitive: passthrough,
+    };
 
   const make = (name, limit, windowMs) =>
     rateLimit({
@@ -65,6 +71,9 @@ export function createLimiters(enabled) {
 
   return {
     global: make('global', 300, 15 * 60_000),
+    // Bots poll often (heartbeat, rules, bars every few seconds), so they get their own, larger allowance
+    // instead of eating the one people use.
+    gateway: make('gateway', 3000, 15 * 60_000),
     auth: make('auth', 20, 15 * 60_000), // login, register, reset, etc.
     sensitive: make('sensitive', 10, 15 * 60_000), // account-linking and payment endpoints (later phases)
   };

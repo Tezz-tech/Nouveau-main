@@ -50,13 +50,15 @@ export async function register(input, req) {
       experienceMode: modeForUserType(input.userType),
       referralCode: randomToken(6).replace(/[-_]/g, 'x').toUpperCase(),
       referredBy: referrer?._id,
+      // With email paused there is no link to click, so the account is verified at sign-up.
+      emailVerified: env.MAIL_MODE === 'off',
     });
   } catch (err) {
     if (err.code === 11000)
       throw new AppError(409, 'email_taken', 'An account with this email already exists.');
     throw err;
   }
-  await sendVerification(user);
+  if (env.MAIL_MODE !== 'off') await sendVerification(user);
   await audit(req, {
     actor: user._id,
     action: 'auth.register',
@@ -195,6 +197,10 @@ export async function resendVerification(userId) {
   const user = await User.findById(userId);
   if (user.emailVerified)
     throw new AppError(409, 'already_verified', 'Your email is already verified.');
+  if (env.MAIL_MODE === 'off') {
+    await User.updateOne({ _id: userId }, { emailVerified: true });
+    return;
+  }
   await sendVerification(user);
 }
 

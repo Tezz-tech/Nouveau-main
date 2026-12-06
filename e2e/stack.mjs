@@ -28,12 +28,16 @@ Object.assign(process.env, {
   MONGODB_URI: mongo.getUri('nouveau_e2e'),
   LOG_LEVEL: 'warn',
   METAAPI_MODE: 'mock',
+  AI_MODE: 'mock', // the demo never uses the live profile's keys, whatever server/.env holds
+  GEMINI_API_KEY: '',
+  METAAPI_TOKEN: '',
   PAYSTACK_MODE: 'mock',
   NOWPAYMENTS_MODE: 'mock',
   MAIL_MODE: 'console',
   MOCK_SPEED: '0',
   MOCK_TICK_MS: process.env.MOCK_TICK_MS ?? '1500',
   QUEUE_MODE: 'inline',
+  RATE_LIMITS: 'off', // a demo or a recording makes many sign-ups and logins from one computer
 });
 process.chdir(path.join(root, 'server'));
 

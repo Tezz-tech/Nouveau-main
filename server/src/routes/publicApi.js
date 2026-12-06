@@ -6,6 +6,7 @@ import { getSettings } from '../services/settings.js';
 import { getContent } from '../services/adminOps.js';
 import { trackRecord, history } from '../services/predictions.js';
 import { AppError } from '../lib/errors.js';
+import { env } from '../config/env.js';
 
 /** Things anyone may read: footer text, edited legal pages, and the public track record. */
 export function publicRouter() {
@@ -20,6 +21,7 @@ export function publicRouter() {
       allowedCountries: s.allowedCountries,
       riskToleranceMode: s.riskToleranceMode,
       usdNgnRate: s.usdNgnRate,
+      emailPaused: env.MAIL_MODE === 'off',
       recommendedBroker:
         s.recommendedBrokerName && s.recommendedBrokerUrl
           ? { name: s.recommendedBrokerName, url: s.recommendedBrokerUrl }

@@ -34,6 +34,11 @@ export async function sendWithResend(msg, { fetchImpl = fetch, key = env.RESEND_
  * @param {{to: string, subject: string, text: string, html?: string}} msg
  */
 export async function sendMail(msg) {
+  if (env.MAIL_MODE === 'off') {
+    // Email is paused on purpose (see docs/DEPLOY.md). Nothing is sent and nothing is stored.
+    logger.debug({ subject: msg.subject }, 'Email paused: not sent');
+    return;
+  }
   if (env.MAIL_MODE === 'console') {
     outbox.push({ ...msg, at: new Date() });
     if (env.NODE_ENV !== 'test')

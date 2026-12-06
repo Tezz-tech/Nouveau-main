@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { post } from '../../lib/api.js';
+import { get, post } from '../../lib/api.js';
 import Button from '../../components/ui/Button.jsx';
 
 const field =
@@ -115,6 +115,13 @@ export function Unlock() {
 /** Ask for a reset link. The answer is the same whether or not the address has an account. */
 export function ForgotPassword() {
   const [state, setState] = useState({});
+  // These pages have no data provider around them, so read the one setting directly.
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    get('/public')
+      .then((s) => setPaused(Boolean(s.emailPaused)))
+      .catch(() => {});
+  }, []);
   async function submit(e) {
     e.preventDefault();
     setState({ busy: true });
@@ -127,7 +134,12 @@ export function ForgotPassword() {
   }
   return (
     <Shell title="Reset your password">
-      {state.sent ? (
+      {paused ? (
+        <p role="status" className="text-ink-100">
+          Resetting a password by email is switched off for now. Please contact support and we will
+          help you get back in.
+        </p>
+      ) : state.sent ? (
         <p role="status" className="text-ink-100">
           If there is an account for that email, a reset link is on its way. It works once and
           expires in an hour.

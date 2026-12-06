@@ -97,13 +97,24 @@ export function preflight(env) {
       );
 
   // Mail.
-  (env.MAIL_MODE === 'smtp' && env.SMTP_URL) || (env.MAIL_MODE === 'resend' && env.RESEND_API_KEY)
-    ? add('ok', 'MAIL_MODE', env.MAIL_MODE === 'resend' ? 'Resend configured.' : 'SMTP configured.')
-    : add(
-        'fail',
-        'MAIL_MODE',
-        'Email goes to the console. Verification, resets and fee notices will never arrive.',
-      );
+  if (env.MAIL_MODE === 'off')
+    add(
+      'warn',
+      'MAIL_MODE',
+      'off. Email is paused: accounts are verified at sign-up and nobody can reset a password by email. Fine for a controlled launch; turn email on (resend or smtp) before opening to the public.',
+    );
+  else
+    (env.MAIL_MODE === 'smtp' && env.SMTP_URL) || (env.MAIL_MODE === 'resend' && env.RESEND_API_KEY)
+      ? add(
+          'ok',
+          'MAIL_MODE',
+          env.MAIL_MODE === 'resend' ? 'Resend configured.' : 'SMTP configured.',
+        )
+      : add(
+          'fail',
+          'MAIL_MODE',
+          'Email goes to the console. Verification, resets and fee notices will never arrive.',
+        );
   /nouveau\.local/.test(env.MAIL_FROM ?? '')
     ? add('fail', 'MAIL_FROM', 'Still the placeholder sender. Use an address on your own domain.')
     : add('ok', 'MAIL_FROM', 'Set.');
