@@ -3,6 +3,7 @@ import { RedisStore } from 'rate-limit-redis';
 import { AppError } from '../lib/errors.js';
 import { env } from '../config/env.js';
 import { getRedis } from '../lib/redis.js';
+import { MongoRateLimitStore } from '../lib/mongoRateLimit.js';
 
 /**
  * Strip Mongo operator injection from body and params: any key starting with "$" or containing ".".
@@ -59,14 +60,18 @@ export function createLimiters(enabled) {
             'Too many requests. Please wait a moment and try again.',
           ),
         ),
-      ...(env.NODE_ENV === 'production'
-        ? {
-            store: new RedisStore({
-              prefix: `rl:${name}:`,
-              sendCommand: (...args) => getRedis().call(...args),
-            }),
-          }
-        : {}),
+      // Shared across instances: MongoDB when serverless (no Redis needed), Redis on a long-running
+      // production server, plain memory in development.
+      ...(env.serverless
+        ? { store: new MongoRateLimitStore({ prefix: name }) }
+        : env.NODE_ENV === 'production'
+          ? {
+              store: new RedisStore({
+                prefix: `rl:${name}:`,
+                sendCommand: (...args) => getRedis().call(...args),
+              }),
+            }
+          : {}),
     });
 
   return {

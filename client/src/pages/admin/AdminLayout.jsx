@@ -3,7 +3,7 @@ import { Link, NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../store/auth.js';
 import { get } from '../../lib/api.js';
-import { disconnectSocket } from '../../lib/socket.js';
+import { POLL_MS, disconnectSocket } from '../../lib/socket.js';
 import Button from '../../components/ui/Button.jsx';
 
 const GROUPS = [
@@ -139,6 +139,7 @@ export default function AdminLayout() {
           queries: {
             retry: 1,
             refetchOnWindowFocus: false,
+            refetchInterval: POLL_MS,
             throwOnError: (e) => !e.status || e.status >= 500,
           },
         },

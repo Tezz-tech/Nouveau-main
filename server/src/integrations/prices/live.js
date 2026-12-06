@@ -1,5 +1,8 @@
 import { createRequire } from 'node:module';
 
+// A plain `require` bound to this file, so Vercel's file tracer can see the SDK is needed and ships it.
+const require = createRequire(import.meta.url);
+
 const MIN = 60_000;
 /** Our timeframe names to the ones MetaApi's historical candles accept (checked against the SDK docs). */
 const METAAPI_TF = { M15: '15m', H1: '1h', H4: '4h' };
@@ -12,7 +15,7 @@ const METAAPI_TF = { M15: '15m', H1: '1h', H4: '4h' };
  * It has not been run against a real account.
  */
 export function createLivePrices({ token, getAccountId, sdk }) {
-  const lib = sdk ?? createRequire(import.meta.url)('metaapi.cloud-sdk');
+  const lib = sdk ?? require('metaapi.cloud-sdk');
   const MetaApi = lib.default ?? lib;
   const api = new MetaApi(token);
 

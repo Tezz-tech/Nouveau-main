@@ -10,14 +10,18 @@
     "test": "vitest run",
     "seed:demo": "node src/scripts/seed-demo.js",
     "live:check": "node src/scripts/live-check.js",
+    "db:indexes": "node src/scripts/ensure-indexes.js",
     "ai:check": "node src/scripts/ai-check.js",
     "simulate:month": "node src/scripts/simulate-month.js",
     "preflight": "node src/scripts/preflight.js",
     "rotate-keys": "node src/scripts/rotate-keys.js"
   },
   "dependencies": {
+    "@google/genai": "^1.0.0",
+    "@nouveau/bot-engine": "*",
     "@nouveau/shared": "*",
     "@socket.io/redis-adapter": "^8.3.0",
+    "@vercel/functions": "^3.12.1",
     "argon2": "^0.45.2",
     "bullmq": "^6.7.10",
     "cookie-parser": "^1.4.7",
@@ -37,8 +41,7 @@
     "qrcode": "^1.5.4",
     "rate-limit-redis": "^6.0.2",
     "socket.io": "^4.8.4",
-    "zod": "^4.6.7",
-    "@google/genai": "^1.0.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "mongodb-memory-server": "^11.4.0",

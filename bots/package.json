@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "description": "The always-on trading bot: runs approved rules, asks the platform for a verdict, publishes predictions and (in demo/live mode) places orders.",
+  "exports": {
+    "./engine": "./src/engine.js",
+    "./executors": "./src/executors.js"
+  },
   "scripts": {
     "start": "node src/cli.js",
     "test": "vitest run"

@@ -16,6 +16,7 @@ import { feesRouter } from './routes/fees.js';
 import { meRouter } from './routes/me.js';
 import { botGatewayRouter } from './routes/botGateway.js';
 import { kycRouter } from './routes/kyc.js';
+import { cronRouter } from './routes/cron.js';
 import { predictionsRouter } from './routes/predictions.js';
 import { publicRouter } from './routes/publicApi.js';
 import { maintenanceGate } from './middleware/maintenance.js';
@@ -50,6 +51,8 @@ export function createApp(opts = {}) {
   // The bot gateway signs the exact bytes it sends, and identity documents are large: both bring
   // their own body parsers, so they come before the general one.
   app.use('/api/bot/v1', limiters.gateway, botGatewayRouter());
+  // Background work on serverless hosting: closed to everyone without the cron secret.
+  app.use('/api/cron', cronRouter());
   app.use('/api/kyc', kycRouter(limiters));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());

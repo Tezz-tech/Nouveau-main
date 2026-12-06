@@ -15,6 +15,17 @@ import { getRedis } from '../lib/redis.js';
  *   idle: () => Promise<void>, close: () => Promise<void>, kind: string}} JobQueue
  */
 
+/**
+ * On serverless hosting a function is frozen as soon as it has answered, which would kill a job that
+ * is still running (linking a broker account takes up to a minute). The serverless entry installs
+ * Vercel's `waitUntil` here, and every inline job is handed to it so the instance stays alive until
+ * the job finishes. Elsewhere this stays unset and does nothing.
+ */
+let keepAlive = null;
+export const setKeepAlive = (fn) => {
+  keepAlive = fn;
+};
+
 /** In-process queue. `idle()` resolves when all queued and running jobs (and their retries) finish. */
 export function createInlineQueue() {
   const handlers = new Map();
@@ -60,8 +71,12 @@ export function createInlineQueue() {
           settle();
         }
       };
-      if (delayMs > 0) setTimeout(go, delayMs).unref?.();
-      else setImmediate(go);
+      const done = new Promise((resolve) => {
+        const start = () => go().then(resolve, resolve);
+        if (delayMs > 0) setTimeout(start, delayMs).unref?.();
+        else setImmediate(start);
+      });
+      keepAlive?.(done);
       return jobId;
     },
     async schedule(name, everyMs, data = {}) {

@@ -1,0 +1,13 @@
+.git
+.husky
+e2e
+test-results
+playwright-report
+demo-recording
+.demo
+.live-data
+docs
+scripts
+server/.env
+**/*.test.js
+**/*.test.jsx

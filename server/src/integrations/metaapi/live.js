@@ -1,4 +1,7 @@
 import { createRequire } from 'node:module';
+
+// A plain `require` bound to this file, so Vercel's file tracer can see the SDK is needed and ships it.
+const require = createRequire(import.meta.url);
 import { MetaApiError } from './errors.js';
 
 /**
@@ -132,7 +135,7 @@ function keyedLock() {
  *   `sdk` can be injected for tests; by default the real SDK is loaded.
  */
 export function createLiveMetaApi({ token, region, reliability = 'regular', sdk } = {}) {
-  const lib = sdk ?? createRequire(import.meta.url)('metaapi.cloud-sdk');
+  const lib = sdk ?? require('metaapi.cloud-sdk');
   const MetaApi = lib.default ?? lib;
   const api = new MetaApi(token);
   const copyFactory = new lib.CopyFactory(token);

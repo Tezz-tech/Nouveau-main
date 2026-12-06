@@ -5,6 +5,9 @@ import { z } from 'zod';
 const DEV_JWT_SECRET = 'dev-only-jwt-secret-change-me-0123456789abcdef';
 const DEV_ENC_KEYS = '1:bm91dmVhdS1kZXYtb25seS1rZXktMDEyMzQ1Njc4OSE=';
 
+/** A blank line in .env (`NAME=`) means "not set", not an invalid empty value. */
+const blankIsUnset = (inner) => z.preprocess((v) => (v === '' ? undefined : v), inner);
+
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().default(4000),
@@ -37,6 +40,12 @@ const schema = z.object({
   RESEND_API_KEY: z.string().optional(),
   // Rate limits protect the API from floods. `off` is for local demos and recordings only.
   RATE_LIMITS: z.enum(['on', 'off']).default('on'),
+  // Where this runs. Vercel sets VERCEL itself. Serverless means: no permanent process, so no live
+  // sockets, no in-process scheduler and no separate bot process. Jobs run from a cron route instead.
+  VERCEL: z.string().optional(),
+  DEPLOY_TARGET: blankIsUnset(z.enum(['server', 'vercel']).optional()),
+  // Shared secret for /api/cron/*. Vercel sends it as "Authorization: Bearer <secret>" to its own crons.
+  CRON_SECRET: blankIsUnset(z.string().min(16).optional()),
   MAIL_FROM: z.string().default('Nouveau <no-reply@nouveau.local>'),
   SMTP_URL: z.string().optional(),
 
@@ -134,6 +143,11 @@ export function loadEnv(source = process.env) {
       'Invalid environment configuration:\n  SMTP_URL is required when MAIL_MODE=smtp',
     );
   }
+  const serverless = Boolean(env.VERCEL) || env.DEPLOY_TARGET === 'vercel';
+  if (prod && serverless && !env.CRON_SECRET)
+    throw new Error(
+      'Invalid environment configuration:\n  CRON_SECRET (16+ characters) is required when running on Vercel: background jobs are started by it',
+    );
   if (prod && env.RATE_LIMITS === 'off')
     throw new Error(
       'Invalid environment configuration:\n  RATE_LIMITS=off is not allowed in production',
@@ -155,8 +169,11 @@ export function loadEnv(source = process.env) {
     payCurrencies: env.NOWPAYMENTS_PAY_CURRENCIES.split(',')
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean),
-    queueMode: env.QUEUE_MODE ?? (prod ? 'bullmq' : 'inline'),
-    schedulerEnabled: env.SCHEDULER_ENABLED ?? env.NODE_ENV !== 'test',
+    serverless,
+    // Serverless has no Redis worker to run jobs, so work runs inside the request (kept alive with waitUntil).
+    queueMode: env.QUEUE_MODE ?? (prod && !serverless ? 'bullmq' : 'inline'),
+    // The in-process scheduler needs a permanent process. Serverless uses /api/cron/tick instead.
+    schedulerEnabled: serverless ? false : (env.SCHEDULER_ENABLED ?? env.NODE_ENV !== 'test'),
   });
 }
 

@@ -23,6 +23,10 @@ export default defineConfig({
       NOWPAYMENTS_API_KEY: '',
       NOWPAYMENTS_IPN_SECRET: '',
       RATE_LIMITS: 'on',
+      // Tests run as a normal server unless a file says otherwise (serverless.test.js does).
+      VERCEL: '',
+      DEPLOY_TARGET: '',
+      CRON_SECRET: '',
     },
   },
 });

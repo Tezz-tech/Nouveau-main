@@ -10,7 +10,7 @@
     "packages/*"
   ],
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "scripts": {
     "dev": "concurrently -n server,client -c blue,yellow \"npm run dev -w server\" \"npm run dev -w client\"",
@@ -25,6 +25,7 @@
     "e2e": "npm run build -w client && playwright test",
     "audit:deps": "node scripts/audit-deps.mjs",
     "live": "node scripts/live.mjs",
+    "db:indexes": "npm run db:indexes -w server",
     "live:check": "npm run live:check -w server",
     "demo:fail": "node scripts/demo-fail.mjs",
     "demo:signal": "node bots/src/demo-signal.js",

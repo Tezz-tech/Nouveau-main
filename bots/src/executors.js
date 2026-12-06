@@ -1,5 +1,8 @@
 import { createRequire } from 'node:module';
 
+// A plain `require` bound to this file, so Vercel's file tracer can see the SDK is needed and ships it.
+const require = createRequire(import.meta.url);
+
 /** Paper: places nothing. The account is a stand-in so risk checks still run. */
 export const paperExecutor = () => ({
   kind: 'paper',
@@ -29,7 +32,7 @@ export function lotSize({ equity, riskPct, riskDistance, spec }) {
  * take-profit level, the volume split between them, every order with the stop loss attached.
  */
 export function metaApiExecutor({ token, accountId, sdk }) {
-  const lib = sdk ?? createRequire(import.meta.url)('metaapi.cloud-sdk');
+  const lib = sdk ?? require('metaapi.cloud-sdk');
   const api = new (lib.default ?? lib)(token);
   let conn;
   const connect = async () => {
@@ -42,6 +45,12 @@ export function metaApiExecutor({ token, accountId, sdk }) {
   };
   return {
     kind: 'metaapi',
+    /** Release the broker connection. Needed when the process does not live on between runs. */
+    async close() {
+      const c = conn;
+      conn = undefined;
+      await c?.close?.().catch(() => {});
+    },
     async account() {
       const c = await connect();
       const [info, positions] = await Promise.all([c.getAccountInformation(), c.getPositions()]);

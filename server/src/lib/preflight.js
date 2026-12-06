@@ -52,9 +52,36 @@ export function preflight(env) {
   local(env.MONGODB_URI)
     ? add('fail', 'MONGODB_URI', 'Points at a local database. Use MongoDB Atlas (a replica set).')
     : add('ok', 'MONGODB_URI', 'Not local.');
-  env.queueMode === 'bullmq' && !local(env.REDIS_URL)
-    ? add('ok', 'REDIS_URL', 'Managed Redis with the BullMQ queue.')
-    : add('fail', 'REDIS_URL', 'Needs a managed Redis (not local), and QUEUE_MODE must be bullmq.');
+  if (env.serverless) {
+    // Vercel: no Redis, no worker. Rate limits live in MongoDB and jobs are started by the cron route.
+    add('ok', 'REDIS_URL', 'Not needed on Vercel: rate limits are kept in MongoDB.');
+    env.CRON_SECRET && env.CRON_SECRET.length >= 16
+      ? add('ok', 'CRON_SECRET', 'Set. Jobs run when Vercel calls /api/cron/tick with it.')
+      : add(
+          'fail',
+          'CRON_SECRET',
+          'Required on Vercel (16+ random characters): nothing runs in the background without it.',
+        );
+    if (process.env.VERCEL_SUPPORT_LARGE_REQUEST_BODY !== '1')
+      add(
+        'warn',
+        'UPLOAD_SIZE',
+        'Vercel limits a request to 4.5 MB, and identity-document uploads (up to 3 files of 2 MB) can exceed it. Set VERCEL_SUPPORT_LARGE_REQUEST_BODY=1, or keep identity checks switched off.',
+      );
+    if (!env.MONGODB_URI?.startsWith('mongodb+srv://'))
+      add(
+        'warn',
+        'MONGODB_URI',
+        'Not a mongodb+srv:// address. Atlas is the expected database for Vercel.',
+      );
+  } else
+    env.queueMode === 'bullmq' && !local(env.REDIS_URL)
+      ? add('ok', 'REDIS_URL', 'Managed Redis with the BullMQ queue.')
+      : add(
+          'fail',
+          'REDIS_URL',
+          'Needs a managed Redis (not local), and QUEUE_MODE must be bullmq.',
+        );
 
   // Cookies.
   env.COOKIE_SAMESITE === 'none'

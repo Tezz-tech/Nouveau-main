@@ -1,5 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { strictestMode } from '@nouveau/shared/predictions';
+import { env } from '../config/env.js';
 import { AppError } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
 import { encrypt, decrypt, sha256, safeEqual } from '../lib/crypto.js';
@@ -15,6 +16,7 @@ import { pauseSubscription, activateSubscription } from './subscriptions.js';
 
 /** A bot is offline after this long without a heartbeat: three missed 30-second beats. */
 export const OFFLINE_AFTER_MS = 90_000;
+export const SERVERLESS_OFFLINE_AFTER_MS = 240_000;
 /** Requests older (or newer) than this are rejected, and a signature can be used once. */
 export const REPLAY_WINDOW_MS = 60_000;
 
@@ -194,7 +196,12 @@ export async function sweepBotHealth(now = new Date()) {
   const stale = await Bot.find({
     enabled: true,
     status: { $ne: 'offline' },
-    lastHeartbeatAt: { $lt: new Date(now.getTime() - OFFLINE_AFTER_MS) },
+    // Serverless bots report once a minute (the cron tick), not every 30 seconds.
+    lastHeartbeatAt: {
+      $lt: new Date(
+        now.getTime() - (env.serverless ? SERVERLESS_OFFLINE_AFTER_MS : OFFLINE_AFTER_MS),
+      ),
+    },
   });
   for (const bot of stale) {
     bot.status = 'offline';
@@ -204,7 +211,9 @@ export async function sweepBotHealth(now = new Date()) {
     await logEvent(
       bot,
       'system',
-      { message: 'No heartbeat for 90 seconds. The bot is offline.' },
+      {
+        message: `No heartbeat for ${(env.serverless ? SERVERLESS_OFFLINE_AFTER_MS : OFFLINE_AFTER_MS) / 1000} seconds. The bot is offline.`,
+      },
       { notifyAdmins: true },
     );
     logger.warn({ botId: String(bot._id) }, 'Bot offline');

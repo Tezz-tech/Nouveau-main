@@ -3,7 +3,7 @@ import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../store/auth.js';
 import { get } from '../../lib/api.js';
-import { useLiveConnection, useSocketEvent } from '../../lib/socket.js';
+import { POLL_MS, useLiveConnection, useSocketEvent } from '../../lib/socket.js';
 import { useExperienceMode, useMe } from '../../lib/me.js';
 import StatusPill from '../../components/ui/StatusPill.jsx';
 import RiskWarning from '../../components/ui/RiskWarning.jsx';
@@ -111,7 +111,9 @@ function Shell() {
         <div className="flex items-center gap-2 text-sm">
           <Bell />
           <span className="hidden sm:inline">
-            <StatusPill tone={live ? 'live' : 'paused'}>{live ? 'Live' : 'Offline'}</StatusPill>
+            {live !== null && (
+              <StatusPill tone={live ? 'live' : 'paused'}>{live ? 'Live' : 'Offline'}</StatusPill>
+            )}
           </span>
         </div>
       </header>
@@ -155,6 +157,7 @@ export default function AppLayout() {
           queries: {
             retry: 1,
             refetchOnWindowFocus: false,
+            refetchInterval: POLL_MS, // no live connection on serverless: re-read every few seconds
             throwOnError: (e) => !e.status || e.status >= 500,
           },
         },
