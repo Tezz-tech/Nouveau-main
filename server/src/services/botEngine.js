@@ -18,7 +18,7 @@ import { getSettings } from './settings.js';
 
 const MAX_BACKTEST_BARS = 3000;
 
-const limitsOf = (s) => ({
+export const limitsOf = (s) => ({
   symbols: s.predictionsSymbols,
   timeframes: STRATEGY_TIMEFRAMES.filter((t) => s.predictionsTimeframes.includes(t)),
   maxRiskPct: s.botMaxRiskPct,

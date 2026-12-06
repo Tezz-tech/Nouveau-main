@@ -164,17 +164,21 @@ export function createGemini({ apiKey, model, sdk }) {
   return {
     kind: 'live',
     model,
-    async call({ system, prompt, schema, timeoutMs = 25_000 }) {
+    async call({ system, prompt, schema, loose = false, timeoutMs = loose ? 50_000 : 25_000 }) {
       const ai = await get();
+      // A big schema (the strategy format) is refused by the provider as "too many states", so for
+      // those the format is given in the prompt instead, and our own schema check still decides.
       const run = ai.models.generateContent({
         model,
-        contents: prompt,
+        contents: loose
+          ? `${prompt}\n\nAnswer with one JSON object that matches this JSON Schema exactly:\n${JSON.stringify(jsonSchema(schema))}`
+          : prompt,
         config: {
           systemInstruction: system,
           temperature: 0.2,
-          maxOutputTokens: 2048,
+          maxOutputTokens: loose ? 4096 : 2048,
           responseMimeType: 'application/json',
-          responseJsonSchema: jsonSchema(schema),
+          ...(loose ? {} : { responseJsonSchema: jsonSchema(schema) }),
         },
       });
       const res = await Promise.race([
@@ -266,7 +270,7 @@ async function alertCapReached(capUsd) {
 }
 
 /** Run one AI call with the cap, the schema check and the log around it. */
-async function run({ kind, bot, user, summary, system, prompt, schema, input }) {
+async function run({ kind, bot, user, summary, system, prompt, schema, input, loose = false }) {
   const s = await getSettings();
   const adapter = getAi();
   const { usd, capUsd } = await monthSpend();
@@ -281,7 +285,7 @@ async function run({ kind, bot, user, summary, system, prompt, schema, input }) 
   }
   const base = { kind, bot, user, model: adapter.model, mode: adapter.kind, summary };
   try {
-    const res = await adapter.call({ kind, input, system, prompt, schema });
+    const res = await adapter.call({ kind, input, system, prompt, schema, loose });
     let data = res.data;
     if (data === undefined) {
       let json;
@@ -410,6 +414,7 @@ export async function draftStrategyFromText({ user, description, symbol, timefra
     system,
     prompt,
     schema: draftSchema,
+    loose: true,
     input: { description, symbol, timeframe },
   });
   const checked = parseStrategy(out.strategy, limits);

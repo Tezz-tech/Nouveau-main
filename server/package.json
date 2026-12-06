@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
+    "ai:demo": "node src/scripts/ai-demo.js",
     "seed": "node src/scripts/seed.js",
     "test": "vitest run",
     "seed:demo": "node src/scripts/seed-demo.js",
