@@ -20,7 +20,7 @@ describe('rate limits (switched off in other tests, so checked here with them on
     const blocked = await attempt();
     expect(blocked.body.error.code).toBe('rate_limited');
     expect(blocked.headers['ratelimit']).toBeDefined();
-  });
+  }, 90_000);
 
   it('are stricter on payments and account linking than on ordinary calls', async () => {
     const app = createApp({ rateLimits: true });

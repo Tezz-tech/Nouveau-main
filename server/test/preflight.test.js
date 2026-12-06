@@ -43,14 +43,14 @@ describe('launch preflight', () => {
       expect(by(f, c)).toBe('fail');
   });
 
-  it('fails local addresses, plain http and a missing queue', () => {
+  it('fails local addresses, plain http and a local Redis for the queue', () => {
     const f = preflight({
       ...good,
       clientOrigins: ['http://localhost:5173'],
       API_PUBLIC_URL: 'http://api.example',
       MONGODB_URI: 'mongodb://127.0.0.1:27017/nouveau',
       REDIS_URL: 'redis://localhost:6379',
-      queueMode: 'inline',
+      queueMode: 'bullmq',
     });
     for (const c of ['CLIENT_ORIGINS', 'API_PUBLIC_URL', 'MONGODB_URI', 'REDIS_URL'])
       expect(by(f, c)).toBe('fail');
