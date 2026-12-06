@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom';
+import { Login } from '../auth/Auth.jsx';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../store/auth.js';
 import { get } from '../../lib/api.js';
@@ -149,7 +150,8 @@ export default function AdminLayout() {
     if (status === 'loading') init();
   }, [status, init]);
   if (status === 'loading') return <p className="p-8 text-ink-400">Loading…</p>;
-  if (status === 'out') return <Navigate to="/login" replace />;
+  // Signed out: show the sign-in form right here, so /admin stays /admin.
+  if (status === 'out') return <Login />;
   if (!['admin', 'super_admin'].includes(user?.role)) return <Navigate to="/app" replace />;
   return (
     <QueryClientProvider client={client}>

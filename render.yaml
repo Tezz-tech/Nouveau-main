@@ -18,6 +18,7 @@ services:
       - { key: RUN_BOTS_IN_API, value: 'true' } # no separate bot process
       - { key: QUEUE_MODE, value: inline } # no Redis
       - { key: KEEP_AWAKE, value: 'on' } # pings its own /api/health so the free plan does not sleep
+      - { key: ADMIN_REQUIRE_2FA, value: 'off' } # admins sign in with a password alone; set to on before real customers
       - { key: LOG_LEVEL, value: info }
       - { key: COOKIE_SAMESITE, value: lax }
       - { key: METAAPI_MODE, value: live }

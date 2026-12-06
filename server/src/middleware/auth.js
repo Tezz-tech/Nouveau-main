@@ -54,7 +54,7 @@ export const requireAdmin = [
   authenticate,
   requireRole('admin', 'super_admin'),
   (req, _res, next) => {
-    if (!req.user.twoFactorEnabled || !recentMfa(req.user)) {
+    if (env.ADMIN_REQUIRE_2FA === 'on' && (!req.user.twoFactorEnabled || !recentMfa(req.user))) {
       throw new AppError(
         403,
         'two_factor_required',

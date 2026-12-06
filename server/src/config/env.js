@@ -32,6 +32,8 @@ const schema = z.object({
   LOCKOUT_MINUTES: z.coerce.number().int().default(15),
   /** Admin sessions must have entered a 2FA code this recently, or sign in again. */
   ADMIN_MFA_MAX_AGE_HOURS: z.coerce.number().int().min(1).max(168).default(12),
+  /** 'off' lets admins in with just their password. Weaker: only for a controlled launch or a demo. */
+  ADMIN_REQUIRE_2FA: z.enum(['on', 'off']).default('on'),
   // Comma list of "version:base64key" (32 bytes each). The highest version encrypts new data.
   ENCRYPTION_KEYS: z.string().optional(),
 

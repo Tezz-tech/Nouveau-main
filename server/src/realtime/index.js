@@ -28,9 +28,10 @@ async function authenticate(socket, next, { adminOnly }) {
     if (
       adminOnly &&
       (!['admin', 'super_admin'].includes(user.role) ||
-        !user.twoFactor.enabled ||
-        !claims.mfa ||
-        Date.now() - Number(claims.mfaAt ?? 0) > env.ADMIN_MFA_MAX_AGE_HOURS * 3_600_000)
+        (env.ADMIN_REQUIRE_2FA === 'on' &&
+          (!user.twoFactor.enabled ||
+            !claims.mfa ||
+            Date.now() - Number(claims.mfaAt ?? 0) > env.ADMIN_MFA_MAX_AGE_HOURS * 3_600_000)))
     ) {
       return next(new Error('forbidden'));
     }

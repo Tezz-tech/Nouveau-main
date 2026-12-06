@@ -154,6 +154,15 @@ export function preflight(env) {
       ? add('fail', 'MAIL_FROM', 'Still the placeholder sender. Use an address on your own domain.')
       : add('ok', 'MAIL_FROM', 'Set.');
 
+  // Admin sign-in.
+  env.ADMIN_REQUIRE_2FA === 'off'
+    ? add(
+        'warn',
+        'ADMIN_REQUIRE_2FA',
+        'off. Admins sign in with a password alone. Anyone who learns it controls every customer and the money. Turn it on before real customers.',
+      )
+    : add('ok', 'ADMIN_REQUIRE_2FA', 'Admins must use two-step sign-in.');
+
   // Operations.
   env.LOG_LEVEL === 'debug' || env.LOG_LEVEL === 'trace'
     ? add('warn', 'LOG_LEVEL', 'Verbose logging in production is noisy and slower.')
