@@ -24,21 +24,23 @@ await ping('MongoDB', async () => {
   if (!hello.setName) throw new Error('not a replica set (Atlas clusters are)');
   await mongoose.disconnect();
 });
-await ping('Redis', async () => {
-  const { default: IORedis } = await import('ioredis');
-  const r = new IORedis(env.REDIS_URL, {
-    lazyConnect: true,
-    maxRetriesPerRequest: 1,
-    connectTimeout: 5000,
+// Vercel has no Redis: rate limits live in MongoDB and jobs are started by the cron route.
+if (!env.serverless)
+  await ping('Redis', async () => {
+    const { default: IORedis } = await import('ioredis');
+    const r = new IORedis(env.REDIS_URL, {
+      lazyConnect: true,
+      maxRetriesPerRequest: 1,
+      connectTimeout: 5000,
+    });
+    await r.connect();
+    const policy = (await r.config('GET', 'maxmemory-policy'))?.[1];
+    await r.quit();
+    if (policy && policy !== 'noeviction')
+      throw new Error(
+        `maxmemory-policy is "${policy}"; BullMQ needs "noeviction" or queued jobs can be lost`,
+      );
   });
-  await r.connect();
-  const policy = (await r.config('GET', 'maxmemory-policy'))?.[1];
-  await r.quit();
-  if (policy && policy !== 'noeviction')
-    throw new Error(
-      `maxmemory-policy is "${policy}"; BullMQ needs "noeviction" or queued jobs can be lost`,
-    );
-});
 
 const icon = { ok: 'ok  ', warn: 'WARN', fail: 'FAIL' };
 for (const f of findings) console.log(`${icon[f.level]}  ${f.check}: ${f.message}`);
