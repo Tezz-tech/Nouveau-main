@@ -396,6 +396,6 @@ export async function deleteEvent(actor, id, req) {
 
 export async function aiUsage() {
   const spend = await monthSpend();
-  const recent = await AiCall.find().sort({ at: -1 }).limit(30).select('-output');
+  const recent = await AiCall.find().sort({ at: -1 }).limit(30).select('-output -model');
   return { ...spend, ...aiAvailable(), recent };
 }

@@ -829,7 +829,7 @@ function AiUsage() {
     <Panel title="AI spend this month">
       <p className="text-sm text-ink-100">
         ${data.usd.toFixed(2)} of ${data.capUsd} · {data.calls} calls · {data.failed} failed · mode{' '}
-        {data.mode} ({data.model})
+        {data.mode} ({data.name})
       </p>
       <div
         role="progressbar"

@@ -11,13 +11,21 @@ import { getSettings } from './settings.js';
 import { notify } from './notify.js';
 
 /**
- * The AI layer (Google Gemini). It is an ADVISER, never a trader:
+ * The AI layer (called "ISI AI" on screen; Google Gemini underneath). It is an ADVISER, never a trader:
  *  - the rules decide that a signal exists; the AI can only take it, shrink it or skip it;
  *  - every answer is checked against a schema, and anything unusable becomes "rules only";
  *  - every call is logged with its cost, and a monthly cap switches it off;
  *  - text from the internet (headlines) is shown to it as data, never as instructions.
  * Mock mode needs no key and gives deterministic answers that are clearly not analysis.
  */
+
+/** What people see. The provider behind it is never named in messages, logs shown to admins or screens. */
+export const AI_NAME = 'ISI AI';
+const anonymise = (text) =>
+  String(text ?? '').replace(
+    /models\/[\w.-]+|gemini[\w.-]*|google(\s?ai)?|generativelanguage[\w.]*|genai/gi,
+    AI_NAME,
+  );
 
 export class AiUnavailable extends Error {
   constructor(code, message) {
@@ -45,6 +53,25 @@ const critiqueSchema = z
     summary: z.string().max(600),
     concerns: z.array(z.string().max(240)).max(6),
     ideas: z.array(z.string().max(240)).max(6),
+  })
+  .strict();
+
+export const adviceSchema = z
+  .object({
+    headline: z.string().trim().min(3).max(200),
+    status: z.enum(['healthy', 'watch', 'at_risk']),
+    suggestions: z
+      .array(
+        z
+          .object({
+            action: z.enum(['hold', 'reduce', 'close', 'pause_copying', 'contact_customer']),
+            detail: z.string().trim().min(3).max(300),
+            symbol: z.string().max(20).optional(),
+          })
+          .strict(),
+      )
+      .max(4),
+    risks: z.array(z.string().trim().max(160)).max(4).default([]),
   })
   .strict();
 
@@ -91,6 +118,24 @@ export function createMockAi() {
           },
           usage,
         };
+      if (kind === 'advice') {
+        const open = input.snapshot.open;
+        const floating = open.reduce((n, t) => n + t.profit, 0);
+        return {
+          data: {
+            headline: `Mock advice (no real analysis): ${open.length} open trades, floating ${floating.toFixed(2)}.`,
+            status: floating < 0 ? 'watch' : 'healthy',
+            suggestions: [
+              {
+                action: floating < 0 ? 'reduce' : 'hold',
+                detail: 'Mock mode gives no real advice. Switch AI_MODE to live.',
+              },
+            ],
+            risks: ['This is a mock answer, not a market opinion.'],
+          },
+          usage,
+        };
+      }
       return {
         data: {
           summary: `Mock critique of ${input.result.trades} trades.`,
@@ -268,7 +313,7 @@ async function run({ kind, bot, user, summary, system, prompt, schema, input }) 
     await AiCall.create({
       ...base,
       ok: false,
-      error: `${code}: ${String(err.message).slice(0, 200)}`,
+      error: `${code}: ${anonymise(err.message).slice(0, 200)}`,
     }).catch(() => {});
     throw err instanceof AiUnavailable
       ? err
@@ -387,6 +432,24 @@ export async function critiqueBacktest({ user, def, result }) {
   });
 }
 
-export const aiAvailable = () => ({ mode: getAi().kind, model: getAi().model });
+/**
+ * Advice for the admin on one customer's open trades. It sees only numbers (no name, email or login),
+ * and it can only suggest: nothing is closed, changed or paused by it.
+ */
+export async function adviseOnTrades({ user, snapshot }) {
+  const system = `You are a risk adviser helping a platform admin decide what to tell a customer who copies trades. You are given a snapshot of the customer's accounts and open positions. Say plainly what is going on, and give at most 4 concrete suggestions (for example: hold, reduce exposure, close a specific position, pause copying, or contact the customer). Be careful and honest: never promise profit, never invent prices or news, and say when there is too little data. ${SAFETY}`;
+  const prompt = `<snapshot>${JSON.stringify(snapshot)}</snapshot>`;
+  return run({
+    kind: 'advice',
+    user,
+    summary: `Advice on ${snapshot.open.length} open trades`,
+    system,
+    prompt,
+    schema: adviceSchema,
+    input: { snapshot },
+  });
+}
+
+export const aiAvailable = () => ({ mode: getAi().kind, name: AI_NAME });
 
 export { AppError };

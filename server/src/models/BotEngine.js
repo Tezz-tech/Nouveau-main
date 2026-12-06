@@ -74,7 +74,7 @@ export const BotSignal = mongoose.models.BotSignal || mongoose.model('BotSignal'
 
 /** Every call to the AI: what it cost, what it said, and whether it worked. */
 const aiSchema = new mongoose.Schema({
-  kind: { type: String, enum: ['verdict', 'draft', 'critique'], required: true },
+  kind: { type: String, enum: ['verdict', 'draft', 'critique', 'advice'], required: true },
   bot: { type: mongoose.Schema.Types.ObjectId, ref: 'Bot' },
   user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   model: String,

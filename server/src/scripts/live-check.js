@@ -60,8 +60,8 @@ else {
 
 // 3. Gemini
 if (val('AI_MODE') !== 'live')
-  add('warn', 'Gemini (AI)', 'AI_MODE is not "live": answers are placeholders.');
-else if (!val('GEMINI_API_KEY')) add('fail', 'Gemini (AI)', 'GEMINI_API_KEY is empty.');
+  add('warn', 'ISI AI', 'AI_MODE is not "live": answers are placeholders.');
+else if (!val('GEMINI_API_KEY')) add('fail', 'ISI AI', 'GEMINI_API_KEY is empty.');
 else if (env) {
   try {
     const { createGemini, verdictSchema } = await import('../services/ai.js');
@@ -73,13 +73,9 @@ else if (env) {
       schema: verdictSchema,
     });
     verdictSchema.parse(JSON.parse(out.text));
-    add(
-      'ok',
-      'Gemini (AI)',
-      `${env.GEMINI_MODEL} answered correctly in ${Date.now() - started} ms.`,
-    );
+    add('ok', 'ISI AI', `The AI answered correctly in ${Date.now() - started} ms.`);
   } catch (err) {
-    add('fail', 'Gemini (AI)', `${env.GEMINI_MODEL} failed: ${err.message.slice(0, 160)}`);
+    add('fail', 'ISI AI', `The AI failed: ${err.message.slice(0, 160)}`);
   }
 }
 

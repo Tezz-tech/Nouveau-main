@@ -133,6 +133,92 @@ export function Users() {
   );
 }
 
+const ACTION_LABEL = {
+  hold: 'Hold',
+  reduce: 'Reduce exposure',
+  close: 'Close a position',
+  pause_copying: 'Pause copying',
+  contact_customer: 'Contact the customer',
+};
+const STATUS_TONE = { healthy: 'good', watch: 'plain', at_risk: 'bad' };
+
+/** Live positions read from the broker, and a recommendation from the AI. Advice only: nothing is changed. */
+function Positions({ id }) {
+  const positions = useQuery({
+    queryKey: ['admin', 'user', id, 'positions'],
+    queryFn: () => get(`/admin/users/${id}/positions`),
+    refetchInterval: 30_000,
+  });
+  const ask = useMutation({ mutationFn: () => post(`/admin/users/${id}/advice`) });
+  const data = positions.data;
+  const advice = ask.data?.advice;
+  return (
+    <Panel title="Open trades">
+      {positions.error && <p className="text-loss">{positions.error.message}</p>}
+      {!data && !positions.error && <p className="text-ink-400">Reading from the broker…</p>}
+      {data && (
+        <div className="space-y-4">
+          {data.accounts.map((a) => (
+            <p key={a.id} className="text-sm text-ink-100">
+              {a.platform.toUpperCase()} #{a.login}: balance {formatMoney(a.balance, a.currency)},
+              equity {formatMoney(a.equity, a.currency)} {!a.live && <Tag>last saved reading</Tag>}
+            </p>
+          ))}
+          <DataTable
+            rows={data.open}
+            empty="No open trades."
+            columns={[
+              { key: 'symbol', label: 'Symbol' },
+              { key: 'side', label: 'Side' },
+              { key: 'volume', label: 'Lots', align: 'right' },
+              { key: 'openPrice', label: 'Open price', align: 'right' },
+              { key: 'openTime', label: 'Opened', render: (t) => when(t.openTime) },
+              {
+                key: 'net',
+                label: 'Floating P&L',
+                align: 'right',
+                render: (t) => formatMoney(t.net, t.currency),
+              },
+            ]}
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="sm" loading={ask.isPending} onClick={() => ask.mutate()}>
+              Ask ISI AI what to do
+            </Button>
+            <span className="text-xs text-ink-400">
+              Advice only. It sees numbers, not the customer&apos;s name, and changes nothing.
+            </span>
+          </div>
+          {ask.error && (
+            <p role="alert" className="text-loss">
+              {ask.error.message}
+            </p>
+          )}
+          {advice && (
+            <div className="rounded-lg border border-navy-700 p-4">
+              <p className="flex items-center gap-2 text-sm font-medium text-ink-100">
+                <Tag tone={STATUS_TONE[advice.status]}>{advice.status.replace('_', ' ')}</Tag>
+                {advice.headline}
+              </p>
+              <ul className="mt-3 space-y-2 text-sm text-ink-100">
+                {advice.suggestions.map((s, i) => (
+                  <li key={i}>
+                    <strong>{ACTION_LABEL[s.action]}</strong>
+                    {s.symbol ? ` (${s.symbol})` : ''}: {s.detail}
+                  </li>
+                ))}
+              </ul>
+              {advice.risks.length > 0 && (
+                <p className="mt-3 text-xs text-ink-400">Risks: {advice.risks.join(' · ')}</p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 export function UserDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -248,6 +334,7 @@ export function UserDetail() {
           ]}
         />
       </Panel>
+      {u.role === 'user' && <Positions id={id} />}
       <Panel title="Subscriptions">
         <DataTable
           rows={data.subscriptions}

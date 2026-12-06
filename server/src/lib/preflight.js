@@ -120,7 +120,7 @@ export function preflight(env) {
     : add(
         'warn',
         'AI_MODE',
-        'mock. Bots run on their rules with placeholder AI answers. Set AI_MODE=live and GEMINI_API_KEY to use Gemini.',
+        'mock. Bots run on their rules with placeholder AI answers. Set AI_MODE=live and GEMINI_API_KEY to use the AI.',
       );
 
   // Mail.
@@ -142,9 +142,11 @@ export function preflight(env) {
           'MAIL_MODE',
           'Email goes to the console. Verification, resets and fee notices will never arrive.',
         );
-  /nouveau\.local/.test(env.MAIL_FROM ?? '')
-    ? add('fail', 'MAIL_FROM', 'Still the placeholder sender. Use an address on your own domain.')
-    : add('ok', 'MAIL_FROM', 'Set.');
+  env.MAIL_MODE === 'off'
+    ? add('ok', 'MAIL_FROM', 'Not used while email is paused.')
+    : /nouveau\.local/.test(env.MAIL_FROM ?? '')
+      ? add('fail', 'MAIL_FROM', 'Still the placeholder sender. Use an address on your own domain.')
+      : add('ok', 'MAIL_FROM', 'Set.');
 
   // Operations.
   env.LOG_LEVEL === 'debug' || env.LOG_LEVEL === 'trace'

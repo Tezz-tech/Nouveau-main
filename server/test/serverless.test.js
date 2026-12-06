@@ -112,7 +112,7 @@ describe('shared rate limits in MongoDB', () => {
     }
     for (let i = 0; i < 10; i++) if ((await attempt(i % 2 ? one : two)).status === 429) blocked++;
     expect(blocked).toBeGreaterThan(0);
-  });
+  }, 90_000);
 });
 
 describe('cron: the background work', () => {

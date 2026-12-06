@@ -1,0 +1,142 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import request from 'supertest';
+import { app, useTestDb } from './helpers/index.js';
+import {
+  useTradingEnv,
+  sessionFor,
+  adminSession,
+  createWorld,
+  activeSubscription,
+  bearer,
+} from './helpers/trading.js';
+import { usePredictionsEnv } from './helpers/phase7.js';
+import { CopiedTrade } from '../src/models/CopiedTrade.js';
+import { AiCall } from '../src/models/BotEngine.js';
+import { AuditLog } from '../src/models/AuditLog.js';
+import { setAi, AI_NAME, getAi } from '../src/services/ai.js';
+import { aiUsage } from '../src/services/botEngine.js';
+
+useTestDb();
+useTradingEnv();
+usePredictionsEnv();
+
+const admin = (token, method, path) => request(app)[method](`/api/admin${path}`).set(bearer(token));
+
+async function customerWithTrade() {
+  const ctx = await createWorld();
+  const session = await sessionFor();
+  const { account } = await activeSubscription(ctx, session, ctx.strategy);
+  const sub = await (
+    await import('../src/models/Subscription.js')
+  ).Subscription.findOne({
+    user: session.id,
+  });
+  await CopiedTrade.create({
+    tradingAccount: account.id,
+    user: session.id,
+    strategy: ctx.strategy._id,
+    subscription: sub._id,
+    externalId: 'pos-1',
+    symbol: 'XAUUSD',
+    side: 'buy',
+    volume: 0.1,
+    openPrice: 2000,
+    openTime: new Date(),
+    net: -2500,
+    profit: -2500,
+    currency: 'USD',
+    status: 'open',
+  });
+  return session;
+}
+
+describe('a customer’s open trades, for the admin', () => {
+  beforeEach(() => setAi(null));
+
+  it('shows the accounts and open positions, and customers cannot call it', async () => {
+    const customer = await customerWithTrade();
+    const boss = await adminSession();
+    const res = await admin(boss.token, 'get', `/users/${customer.id}/positions`);
+    expect(res.status).toBe(200);
+    expect(res.body.accounts).toHaveLength(1);
+    expect(res.body.open.map((t) => t.symbol)).toContain('XAUUSD');
+    expect(
+      (
+        await request(app)
+          .get(`/api/admin/users/${customer.id}/positions`)
+          .set(bearer(customer.token))
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(app)
+          .post(`/api/admin/users/${customer.id}/advice`)
+          .set(bearer(customer.token))
+      ).status,
+    ).toBe(403);
+  });
+
+  it('asks the AI, sends it numbers only, logs the call and the audit entry', async () => {
+    const customer = await customerWithTrade();
+    const boss = await adminSession();
+    let prompt = '';
+    setAi({
+      kind: 'mock',
+      model: 'mock',
+      call: async (a) => {
+        prompt = a.prompt;
+        return {
+          data: {
+            headline: 'One gold trade is down a little.',
+            status: 'watch',
+            suggestions: [{ action: 'hold', detail: 'Within normal range.', symbol: 'XAUUSD' }],
+            risks: [],
+          },
+          usage: { prompt: 10, output: 10 },
+        };
+      },
+    });
+    const res = await admin(boss.token, 'post', `/users/${customer.id}/advice`);
+    expect(res.status).toBe(200);
+    expect(res.body.advice.status).toBe('watch');
+    expect(prompt).toContain('XAUUSD');
+    const me = await (await import('../src/models/User.js')).User.findById(customer.id);
+    expect(prompt).not.toContain(me.email);
+    expect(prompt).not.toContain(me.name);
+    expect(await AiCall.countDocuments({ kind: 'advice', ok: true })).toBe(1);
+    expect(await AuditLog.countDocuments({ action: 'user.ai_advice' })).toBe(1);
+  });
+
+  it('works in mock mode too, and a customer with no account gets a clear answer', async () => {
+    const customer = await customerWithTrade();
+    const boss = await adminSession();
+    const ok = await admin(boss.token, 'post', `/users/${customer.id}/advice`);
+    expect(ok.status).toBe(200);
+    expect(ok.body.advice.suggestions.length).toBeGreaterThan(0);
+    const empty = await sessionFor();
+    const none = await admin(boss.token, 'post', `/users/${empty.id}/advice`);
+    expect(none.status).toBe(409);
+    expect(none.body.error.code).toBe('no_accounts');
+  });
+
+  it('when the AI fails, the admin sees a plain message that never names the provider', async () => {
+    const customer = await customerWithTrade();
+    const boss = await adminSession();
+    setAi({
+      kind: 'live',
+      model: 'gemini-2.5-flash',
+      call: async () => {
+        throw new Error('models/gemini-2.5-flash is overloaded (Google AI)');
+      },
+    });
+    const res = await admin(boss.token, 'post', `/users/${customer.id}/advice`);
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(res.body).toLowerCase()).not.toContain('gemini');
+    const logged = await AiCall.findOne({ ok: false });
+    expect(logged.error.toLowerCase()).not.toMatch(/gemini|google/);
+    const usage = await aiUsage();
+    expect(usage.name).toBe(AI_NAME);
+    expect(JSON.stringify(usage).toLowerCase()).not.toContain('gemini');
+    expect(getAi().kind).toBe('live');
+  });
+});

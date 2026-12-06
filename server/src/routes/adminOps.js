@@ -45,6 +45,7 @@ import {
   masterSummary,
 } from '../services/adminOps.js';
 import { audit } from '../services/audit.js';
+import { adviseUser, userPositions } from '../services/positions.js';
 import { currentVersions, publishDisclosure } from '../services/disclosures.js';
 
 /** Adds the operations screens' endpoints to the admin router (which already requires 2FA). */
@@ -64,6 +65,13 @@ export function adminOpsRoutes(r) {
   );
   r.get('/users/:id', validate({ params: idParams }), async (req, res) =>
     res.json(await userDetail(req.valid.params.id)),
+  );
+  // A customer's live positions (refreshed from MetaApi), and the AI's recommendation on them.
+  r.get('/users/:id/positions', validate({ params: idParams }), async (req, res) =>
+    res.json(await userPositions(req.valid.params.id)),
+  );
+  r.post('/users/:id/advice', validate({ params: idParams }), async (req, res) =>
+    res.json(await adviseUser(actor(req), req.valid.params.id, req)),
   );
   r.post(
     '/users/:id/suspend',
