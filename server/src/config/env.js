@@ -46,6 +46,19 @@ const schema = z.object({
   DEPLOY_TARGET: blankIsUnset(z.enum(['server', 'vercel']).optional()),
   // Shared secret for /api/cron/*. Vercel sends it as "Authorization: Bearer <secret>" to its own crons.
   CRON_SECRET: blankIsUnset(z.string().min(16).optional()),
+  // One-server hosting (Render free plan): the API also serves the website, runs the bots itself, and
+  // pings its own address so the free instance does not sleep.
+  SERVE_CLIENT: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  RUN_BOTS_IN_API: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  KEEP_AWAKE: z.enum(['on', 'off']).default('on'),
+  KEEP_AWAKE_URL: blankIsUnset(z.string().url().optional()),
+  RENDER_EXTERNAL_URL: blankIsUnset(z.string().url().optional()), // set by Render itself
   MAIL_FROM: z.string().default('Nouveau <no-reply@nouveau.local>'),
   SMTP_URL: z.string().optional(),
 
@@ -170,6 +183,11 @@ export function loadEnv(source = process.env) {
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean),
     serverless,
+    // Where to ping to stay awake: an explicit address, else the one Render provides. Never on Vercel.
+    keepAwakeUrl:
+      serverless || env.KEEP_AWAKE === 'off'
+        ? undefined
+        : (env.KEEP_AWAKE_URL ?? env.RENDER_EXTERNAL_URL),
     // Serverless has no Redis worker to run jobs, so work runs inside the request (kept alive with waitUntil).
     queueMode: env.QUEUE_MODE ?? (prod && !serverless ? 'bullmq' : 'inline'),
     // The in-process scheduler needs a permanent process. Serverless uses /api/cron/tick instead.

@@ -24,6 +24,7 @@ import { subscriptionsRouter } from './routes/subscriptions.js';
 import { strategiesRouter, notificationsRouter } from './routes/catalog.js';
 import { createLimiters, sanitizeInput } from './middleware/security.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
+import { clientSite } from './lib/staticClient.js';
 
 /** @param {{rateLimits?: boolean}} [opts] rate limits default on, except under test */
 export function createApp(opts = {}) {
@@ -44,6 +45,11 @@ export function createApp(opts = {}) {
       },
     }),
   );
+  // One-server hosting: the website comes first, so pages are not given the API's strict policy.
+  if (env.SERVE_CLIENT) {
+    const site = clientSite();
+    if (site) app.use(site);
+  }
   app.use(helmet());
   app.use(cors({ origin: env.clientOrigins, credentials: true }));
   // Webhooks need the raw bytes for signature checks, so they are mounted before the JSON parser.

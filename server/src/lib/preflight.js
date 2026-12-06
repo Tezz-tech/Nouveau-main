@@ -74,14 +74,20 @@ export function preflight(env) {
         'MONGODB_URI',
         'Not a mongodb+srv:// address. Atlas is the expected database for Vercel.',
       );
-  } else
-    env.queueMode === 'bullmq' && !local(env.REDIS_URL)
-      ? add('ok', 'REDIS_URL', 'Managed Redis with the BullMQ queue.')
-      : add(
-          'fail',
-          'REDIS_URL',
-          'Needs a managed Redis (not local), and QUEUE_MODE must be bullmq.',
-        );
+  } else if (env.queueMode === 'bullmq')
+    local(env.REDIS_URL)
+      ? add('fail', 'REDIS_URL', 'Needs a managed Redis (not local) for the BullMQ queue.')
+      : add('ok', 'REDIS_URL', 'Managed Redis with the BullMQ queue.');
+  else {
+    // One server, no Redis (Render's free plan): jobs run inside the API and rate limits live in MongoDB.
+    add(
+      'warn',
+      'QUEUE_MODE',
+      'inline: background jobs run inside this one server and a restart drops queued ones. Fine for a single free instance; use Redis and bullmq before running several.',
+    );
+    if (env.keepAwakeUrl)
+      add('ok', 'KEEP_AWAKE', `Pings ${env.keepAwakeUrl} so a free host does not sleep.`);
+  }
 
   // Cookies.
   env.COOKIE_SAMESITE === 'none'

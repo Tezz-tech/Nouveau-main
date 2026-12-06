@@ -1,5 +1,7 @@
 # Deploying Nouveau
 
+> Hosting on Render's free plan (one service)? Use **`docs/DEPLOY_RENDER.md`**.
+>
 > Hosting everything on Vercel with MongoDB Atlas? Use **`docs/DEPLOY_VERCEL.md`** instead: it replaces the Render steps below (no Redis, no separate worker or bot process).
 
 The website goes on **Vercel**, the API on **Render** (or Railway, Fly, or any VPS that runs Docker),

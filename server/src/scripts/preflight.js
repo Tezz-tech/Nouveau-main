@@ -25,7 +25,7 @@ await ping('MongoDB', async () => {
   await mongoose.disconnect();
 });
 // Vercel has no Redis: rate limits live in MongoDB and jobs are started by the cron route.
-if (!env.serverless)
+if (!env.serverless && env.queueMode === 'bullmq')
   await ping('Redis', async () => {
     const { default: IORedis } = await import('ioredis');
     const r = new IORedis(env.REDIS_URL, {

@@ -62,7 +62,8 @@ export function createLimiters(enabled) {
         ),
       // Shared across instances: MongoDB when serverless (no Redis needed), Redis on a long-running
       // production server, plain memory in development.
-      ...(env.serverless
+      // Without Redis (Vercel, or one free Render server) the shared store is MongoDB.
+      ...(env.serverless || (env.NODE_ENV === 'production' && env.queueMode !== 'bullmq')
         ? { store: new MongoRateLimitStore({ prefix: name }) }
         : env.NODE_ENV === 'production'
           ? {

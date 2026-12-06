@@ -70,6 +70,31 @@ export async function bootstrapMock() {
     logger.info({ count: strategies.length }, 'Mock MetaApi: strategies registered');
 }
 
+/**
+ * One-server hosting without a separate bot process: run every enabled bot from here once a minute.
+ * A run that is still going when the next minute arrives is skipped, never doubled, and the
+ * one-claim-per-bar guarantee holds even if two servers ever ran at once.
+ */
+export function startInProcessBots(everyMs = MIN) {
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const { runBots } = await import('../services/botRunner.js');
+      await runBots();
+    } catch (err) {
+      logger.warn({ err: err.message }, 'Bot run failed');
+    } finally {
+      running = false;
+    }
+  };
+  const t = setInterval(tick, everyMs);
+  t.unref();
+  logger.info('Bots run inside the API, once a minute');
+  return () => clearInterval(t);
+}
+
 /** Start recurring jobs and, in mock mode, the trade simulation. Called once at server start. */
 export async function startBackgroundWork() {
   const queue = await registerJobs();
@@ -85,5 +110,6 @@ export async function startBackgroundWork() {
   }
   for (const [name, ms] of every) await queue.schedule(name, ms);
   logger.info({ queue: queue.kind }, 'Background jobs scheduled');
+  if (env.RUN_BOTS_IN_API) startInProcessBots();
   return queue;
 }

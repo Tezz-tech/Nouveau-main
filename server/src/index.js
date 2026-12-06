@@ -7,14 +7,16 @@ import { connectRedis, disconnectRedis } from './lib/redis.js';
 import { initRealtime, closeRealtime } from './realtime/index.js';
 import { startBackgroundWork } from './jobs/index.js';
 import { getQueue } from './queue/index.js';
+import { startKeepAwake } from './lib/keepAwake.js';
 
 async function main() {
   const mongoUp = await connectMongo();
-  connectRedis();
+  if (env.queueMode === 'bullmq') connectRedis();
 
   const server = createServer(createApp());
   initRealtime(server);
   server.listen(env.PORT, () => logger.info(`API listening on :${env.PORT}`));
+  if (env.keepAwakeUrl) startKeepAwake({ url: env.keepAwakeUrl });
 
   // Background jobs need the database. In development without Mongo the API still starts.
   if (mongoUp) await startBackgroundWork();

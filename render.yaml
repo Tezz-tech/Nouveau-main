@@ -1,61 +1,39 @@
-# Render blueprint for the API. The website is deployed separately on Vercel (see docs/DEPLOY.md).
-# Values marked sync: false are entered in the Render dashboard, never committed.
+# Render blueprint: ONE free web service that serves the website, the API, the background jobs and the
+# trading bot. See docs/DEPLOY_RENDER.md. Values marked sync: false are entered in the Render dashboard,
+# never committed. (The earlier two-service setup with Redis and a separate bot worker is described in
+# docs/DEPLOY.md; it needs paid plans.)
 services:
   - type: web
-    name: nouveau-api
-    runtime: docker
-    dockerfilePath: ./server/Dockerfile
-    dockerContext: .
-    plan: starter # the API keeps sockets open and runs background jobs: do not use a free plan that sleeps
+    name: nouveau
+    runtime: node
+    plan: free
+    buildCommand: npm install --no-audit --no-fund && npm run build
+    startCommand: npm start -w server
     healthCheckPath: /api/health
-    autoDeploy: false # deploy on purpose, after the preflight passes
+    autoDeploy: false # deploy on purpose, after the launch check passes
     envVars:
+      - { key: NODE_VERSION, value: 22 }
       - { key: NODE_ENV, value: production }
-      - { key: PORT, value: 4000 }
-      - { key: QUEUE_MODE, value: bullmq }
+      - { key: SERVE_CLIENT, value: 'true' } # the API also serves the website
+      - { key: RUN_BOTS_IN_API, value: 'true' } # no separate bot process
+      - { key: QUEUE_MODE, value: inline } # no Redis
+      - { key: KEEP_AWAKE, value: 'on' } # pings its own /api/health so the free plan does not sleep
       - { key: LOG_LEVEL, value: info }
       - { key: COOKIE_SAMESITE, value: lax }
       - { key: METAAPI_MODE, value: live }
-      - { key: PAYSTACK_MODE, value: live }
-      - { key: NOWPAYMENTS_MODE, value: live }
       - { key: AI_MODE, value: live }
       - { key: GEMINI_MODEL, value: gemini-2.5-flash }
-      - { key: MAIL_MODE, value: resend }
-      - { key: ADMIN_MFA_MAX_AGE_HOURS, value: 12 }
-      - { key: CLIENT_ORIGINS, sync: false } # https://app.your-domain.com
-      - { key: API_PUBLIC_URL, sync: false } # https://api.your-domain.com
+      - { key: MAIL_MODE, value: 'off' }
+      - { key: PAYSTACK_MODE, value: mock } # change to live when the keys are in
+      - { key: NOWPAYMENTS_MODE, value: mock }
+      - { key: CLIENT_ORIGINS, sync: false } # https://YOUR-SERVICE.onrender.com (or your domain)
+      - { key: API_PUBLIC_URL, sync: false } # the same address
       - { key: MONGODB_URI, sync: false } # MongoDB Atlas connection string
-      - { key: REDIS_URL, sync: false } # managed Redis (rediss://...)
       - { key: JWT_ACCESS_SECRET, sync: false }
       - { key: ENCRYPTION_KEYS, sync: false }
       - { key: METAAPI_TOKEN, sync: false }
       - { key: METAAPI_REGION, sync: false }
-      - { key: METAAPI_COST_PER_ACCOUNT_USD, sync: false }
+      - { key: GEMINI_API_KEY, sync: false }
       - { key: PAYSTACK_SECRET_KEY, sync: false }
       - { key: NOWPAYMENTS_API_KEY, sync: false }
       - { key: NOWPAYMENTS_IPN_SECRET, sync: false }
-      - { key: GEMINI_API_KEY, sync: false }
-      - { key: NEWS_FEEDS, sync: false } # optional, comma-separated RSS/Atom URLs
-      - { key: RESEND_API_KEY, sync: false }
-      - { key: SMTP_URL, sync: false } # only if you use MAIL_MODE=smtp instead
-      - { key: MAIL_FROM, sync: false }
-
-  # The trading bot: one background worker per bot. It starts in paper mode (EXECUTOR=paper never
-  # places an order). Create the bot in Admin > Bots first and paste its id, key and secret here.
-  # Switch EXECUTOR to metaapi only after the paper and demo stages in docs/BOT_ENGINE.md.
-  - type: worker
-    name: nouveau-bot-gold
-    runtime: docker
-    dockerfilePath: ./bots/Dockerfile
-    dockerContext: .
-    plan: starter
-    autoDeploy: false
-    envVars:
-      - { key: NODE_ENV, value: production }
-      - { key: EXECUTOR, value: paper }
-      - { key: API_URL, sync: false } # https://api.your-domain.com
-      - { key: BOT_ID, sync: false }
-      - { key: BOT_API_KEY, sync: false }
-      - { key: BOT_SIGNING_SECRET, sync: false }
-      - { key: METAAPI_TOKEN, sync: false } # only when EXECUTOR=metaapi
-      - { key: METAAPI_ACCOUNT_ID, sync: false } # the master account's MetaApi id
