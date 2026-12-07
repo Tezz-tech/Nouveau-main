@@ -161,6 +161,8 @@ export const routes = [
       { path: 'bots', ...lazyRoute(() => import('./pages/admin/Bots.jsx')) },
       { path: 'predictions', ...lazyRoute(() => import('./pages/admin/PredictionsAdmin.jsx')) },
       { path: 'studio', ...lazyRoute(() => import('./pages/admin/Studio.jsx')) },
+      { path: 'agent', ...lazyRoute(() => import('./pages/admin/Agent.jsx')) },
+      { path: 'calendar', ...lazyRoute(() => import('./pages/admin/Calendar.jsx')) },
       {
         path: 'broadcast',
         ...lazyRoute(

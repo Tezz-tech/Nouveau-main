@@ -118,6 +118,29 @@ export function createMockAi() {
           },
           usage,
         };
+      if (kind === 'agent') {
+        const up = input.market.ema20 >= input.market.ema50;
+        return {
+          data: {
+            action: up ? 'buy' : 'sell',
+            confidence: 55,
+            reasoning:
+              'Mock decision (no real analysis): it follows the direction of the averages.',
+            stopAtr: 1.5,
+            rewardRatio: 2,
+          },
+          usage,
+        };
+      }
+      if (kind === 'review')
+        return {
+          data: {
+            outcome: input.trade.profit >= 0 ? 'good_trade' : 'bad_trade',
+            whatHappened: `Mock review: the trade ended at ${input.trade.profit}.`,
+            lesson: 'Mock lesson: wait for the price to confirm the direction before entering.',
+          },
+          usage,
+        };
       if (kind === 'advice') {
         const open = input.snapshot.open;
         const floating = open.reduce((n, t) => n + t.profit, 0);
@@ -452,6 +475,52 @@ export async function adviseOnTrades({ user, snapshot }) {
     prompt,
     schema: adviceSchema,
     input: { snapshot },
+  });
+}
+
+/** The agent's decision. It chooses a side and the shape of the stop; the code sets prices and size. */
+export async function decideTrade({ user, symbol, market, events, lessons, mustTrade }) {
+  const schema = z
+    .object({
+      action: z.enum(mustTrade ? ['buy', 'sell'] : ['buy', 'sell', 'wait']),
+      confidence: z.number().int().min(0).max(100),
+      reasoning: z.string().trim().min(10).max(700),
+      stopAtr: z.number().min(1).max(3),
+      rewardRatio: z.number().min(1).max(3),
+    })
+    .strict();
+  const system = `You are a careful intraday trading agent on a DEMO account, working from 15-minute prices. Decide using the price data, the economic calendar and the lessons you wrote after your own earlier trades. Apply those lessons and say in "reasoning" which one mattered. If the list of lessons is empty, do not claim to be applying one. stopAtr is the stop distance in multiples of ATR(14); rewardRatio is target distance divided by stop distance. ${mustTrade ? 'This is a practice trade requested by the operator: choose the side with the better case and be honest about the confidence.' : 'Waiting is a good decision when the case is weak.'} ${SAFETY}`;
+  const prompt = `<symbol>${symbol}</symbol>\n<market>${JSON.stringify(market)}</market>\n<calendar>${JSON.stringify(events)}</calendar>\n<lessons_from_my_past_trades>${JSON.stringify(lessons)}</lessons_from_my_past_trades>`;
+  return run({
+    kind: 'agent',
+    user,
+    summary: `${symbol} decision`,
+    system,
+    prompt,
+    schema,
+    input: { market, mustTrade },
+  });
+}
+
+const reviewSchema = z
+  .object({
+    outcome: z.enum(['good_trade', 'bad_trade', 'unlucky', 'lucky']),
+    whatHappened: z.string().trim().min(10).max(500),
+    lesson: z.string().trim().min(10).max(240),
+  })
+  .strict();
+
+/** After a trade closes: what happened, and one rule to carry into the next decision. */
+export async function reviewClosedTrade({ trade, lessons }) {
+  const system = `You review one of your own closed demo trades. Judge the decision, not only the money: a loss can be a good decision and a profit a lucky one. If closedBy is "operator", a person closed it early for their own reasons: do not treat that as your mistake, and draw the lesson from the entry. Write one short, specific, reusable lesson for next time. Do not repeat an earlier lesson word for word. ${SAFETY}`;
+  const prompt = `<trade>${JSON.stringify(trade)}</trade>\n<earlier_lessons>${JSON.stringify(lessons)}</earlier_lessons>`;
+  return run({
+    kind: 'review',
+    summary: `Review of a ${trade.symbol} ${trade.side}`,
+    system,
+    prompt,
+    schema: reviewSchema,
+    input: { trade },
   });
 }
 

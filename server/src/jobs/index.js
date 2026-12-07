@@ -9,6 +9,8 @@ import { runFeeSweep } from '../services/fees.js';
 import { sweepBotHealth } from '../services/bots.js';
 import { evaluatePredictions } from '../services/predictions.js';
 import { linkAccountJob } from '../services/accounts.js';
+import { syncCalendar } from '../services/calendar.js';
+import { autoRunAgent, syncAgentTrades } from '../services/agent.js';
 import {
   syncAllTrades,
   snapshotAllEquity,
@@ -32,6 +34,9 @@ export const HANDLERS = {
   'fee-sweep': () => runFeeSweep(),
   'bot-health': () => sweepBotHealth(),
   'evaluate-predictions': () => evaluatePredictions(),
+  'calendar-sync': () => syncCalendar(),
+  'agent-sync': () => syncAgentTrades(),
+  'agent-auto': () => autoRunAgent(),
 };
 
 /** Recurring work and how often it runs. */
@@ -45,6 +50,9 @@ export const SCHEDULE = [
   ['fee-sweep', env.BILLING_SCHEDULE_MINUTES * MIN],
   ['bot-health', 30_000],
   ['evaluate-predictions', 30_000],
+  ['calendar-sync', 6 * HOUR],
+  ['agent-sync', MIN],
+  ['agent-auto', 15 * MIN],
 ];
 
 /** Register handlers on the queue. Safe to call more than once. */

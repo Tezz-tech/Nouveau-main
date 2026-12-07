@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Login } from '../auth/Auth.jsx';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../store/auth.js';
@@ -8,7 +8,13 @@ import { POLL_MS, disconnectSocket } from '../../lib/socket.js';
 import Button from '../../components/ui/Button.jsx';
 
 const GROUPS = [
-  ['Overview', [['/admin', 'Overview', true]]],
+  [
+    'ISI AI',
+    [
+      ['/admin/agent', 'AI agent'],
+      ['/admin/calendar', 'Economic calendar'],
+    ],
+  ],
   [
     'People',
     [
@@ -18,7 +24,7 @@ const GROUPS = [
     ],
   ],
   [
-    'Money',
+    'Finances',
     [
       ['/admin/subscriptions', 'Subscriptions'],
       ['/admin/payments', 'Payments'],
@@ -47,6 +53,42 @@ const GROUPS = [
 
 const link = ({ isActive }) =>
   `block rounded-md px-3 py-2 text-sm ${isActive ? 'bg-navy-800 text-gold-400' : 'text-ink-400 hover:text-ink-100'}`;
+
+/** One section of the side menu: a gold heading that drops down its pages. */
+function Group({ title, items, onPick }) {
+  const { pathname } = useLocation();
+  const here = items.some(([to]) => pathname === to || pathname.startsWith(`${to}/`));
+  const [shown, setShown] = useState(here);
+  useEffect(() => {
+    if (here) setShown(true);
+  }, [here]);
+  const id = `nav-${title.replace(/\W+/g, '-').toLowerCase()}`;
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={shown}
+        aria-controls={id}
+        onClick={() => setShown((v) => !v)}
+        className="flex w-full items-center justify-between rounded-md border border-gold-500/40 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-gold-400 hover:bg-navy-800"
+      >
+        {title}
+        <span aria-hidden="true" className={`transition-transform ${shown ? 'rotate-180' : ''}`}>
+          ▾
+        </span>
+      </button>
+      <ul id={id} hidden={!shown} className="mt-1 border-l border-gold-500/30 pl-2">
+        {items.map(([to, label]) => (
+          <li key={to}>
+            <NavLink to={to} className={link} onClick={onPick}>
+              {label}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 function Shell() {
   const { user, logout } = useAuth();
@@ -90,20 +132,12 @@ function Shell() {
             Menu
           </button>
         </div>
-        <nav aria-label="Admin" className={`${open ? 'block' : 'hidden'} mt-4 space-y-4 lg:block`}>
+        <nav aria-label="Admin" className={`${open ? 'block' : 'hidden'} mt-4 space-y-2 lg:block`}>
+          <NavLink to="/admin" end className={link} onClick={() => setOpen(false)}>
+            Overview
+          </NavLink>
           {GROUPS.map(([group, items]) => (
-            <div key={group}>
-              <p className="px-3 text-xs uppercase tracking-wider text-ink-400">{group}</p>
-              <ul className="mt-1">
-                {items.map(([to, label, end]) => (
-                  <li key={to}>
-                    <NavLink to={to} end={end} className={link} onClick={() => setOpen(false)}>
-                      {label}
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <Group key={group} title={group} items={items} onPick={() => setOpen(false)} />
           ))}
           <div className="border-t border-navy-700 pt-3 text-xs text-ink-400">
             <p className="truncate">{user?.email}</p>

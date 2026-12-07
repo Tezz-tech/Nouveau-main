@@ -74,7 +74,11 @@ export const BotSignal = mongoose.models.BotSignal || mongoose.model('BotSignal'
 
 /** Every call to the AI: what it cost, what it said, and whether it worked. */
 const aiSchema = new mongoose.Schema({
-  kind: { type: String, enum: ['verdict', 'draft', 'critique', 'advice'], required: true },
+  kind: {
+    type: String,
+    enum: ['verdict', 'draft', 'critique', 'advice', 'agent', 'review'],
+    required: true,
+  },
   bot: { type: mongoose.Schema.Types.ObjectId, ref: 'Bot' },
   user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   model: String,
@@ -98,7 +102,12 @@ const eventSchema = new mongoose.Schema(
     at: { type: Date, required: true, index: true },
     /** Currencies or symbols it affects, for example ["USD"] or ["XAUUSD"]. Empty means everything. */
     affects: { type: [String], default: [] },
-    impact: { type: String, enum: ['medium', 'high'], default: 'high' },
+    impact: { type: String, enum: ['low', 'medium', 'high'], default: 'high' },
+    /** 'manual' (an admin typed it) or 'calendar' (pulled from the economic calendar feed). */
+    source: { type: String, enum: ['manual', 'calendar'], default: 'manual' },
+    key: { type: String, index: { unique: true, sparse: true } },
+    forecast: String,
+    previous: String,
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true },

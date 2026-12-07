@@ -1,0 +1,263 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { get, post } from '../../lib/api.js';
+import Button from '../../components/ui/Button.jsx';
+import { PageHeader, Panel, Tag, field, when } from '../../components/admin/ui.jsx';
+
+const usd = (v) => (v == null ? '' : `${v < 0 ? '-' : ''}$${Math.abs(v).toFixed(2)}`);
+const KEY = ['admin', 'agent'];
+
+function Connect({ onDone }) {
+  const connect = useMutation({
+    mutationFn: (body) => post('/admin/agent/connect', body),
+    onSuccess: onDone,
+  });
+  return (
+    <Panel title="Connect a demo account">
+      <p className="mb-3 text-sm text-ink-400">
+        Create a free MT5 <strong className="text-ink-100">demo</strong> account in US dollars at
+        your broker, then enter its details. The password is passed to the connection service once
+        and is not stored here.
+      </p>
+      <form
+        className="grid gap-3 sm:grid-cols-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          connect.mutate({
+            platform: f.get('platform'),
+            server: f.get('server'),
+            login: f.get('login'),
+            password: f.get('password'),
+          });
+        }}
+      >
+        <label className="text-sm text-ink-400">
+          Platform
+          <select name="platform" className={field} defaultValue="mt5">
+            <option value="mt5">MT5</option>
+            <option value="mt4">MT4</option>
+          </select>
+        </label>
+        <label className="text-sm text-ink-400">
+          Server (exactly as the broker shows it)
+          <input name="server" required placeholder="Exness-MT5Trial7" className={field} />
+        </label>
+        <label className="text-sm text-ink-400">
+          Login (account number)
+          <input name="login" required inputMode="numeric" className={field} />
+        </label>
+        <label className="text-sm text-ink-400">
+          Trading password
+          <input name="password" type="password" required autoComplete="off" className={field} />
+        </label>
+        <div className="sm:col-span-2">
+          <Button type="submit" size="sm" loading={connect.isPending}>
+            Connect
+          </Button>
+          {connect.error && (
+            <p role="alert" className="mt-2 text-sm text-loss">
+              {connect.error.message}
+            </p>
+          )}
+        </div>
+      </form>
+    </Panel>
+  );
+}
+
+function Trade({ t, onClose, closing }) {
+  return (
+    <li className="rounded-lg border border-navy-700 p-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex flex-wrap items-center gap-2 text-ink-100">
+          <Tag tone={t.side === 'buy' ? 'good' : t.side === 'sell' ? 'bad' : 'plain'}>{t.side}</Tag>
+          <strong>{t.symbol}</strong>
+          {t.lots && <span>{t.lots} lots</span>}
+          <Tag tone={t.status === 'open' ? 'warn' : 'plain'}>{t.status}</Tag>
+          {t.forced && <Tag>practice trade</Tag>}
+          <span className="text-xs text-ink-400">{when(t.at)}</span>
+        </p>
+        <p className="flex items-center gap-3">
+          {t.status === 'open' && (
+            <>
+              <span className={t.floating < 0 ? 'text-loss' : 'text-profit'}>
+                {usd(t.floating)}
+              </span>
+              <Button size="sm" variant="secondary" loading={closing} onClick={() => onClose(t.id)}>
+                Close and learn
+              </Button>
+            </>
+          )}
+          {t.status === 'closed' && (
+            <span className={t.profit < 0 ? 'text-loss' : 'text-profit'}>{usd(t.profit)}</span>
+          )}
+        </p>
+      </div>
+      {t.openPrice && (
+        <p className="mt-2 text-xs text-ink-400">
+          Entry {t.openPrice} · stop {t.stopLoss} · target {t.takeProfit}
+        </p>
+      )}
+      {t.reasoning && (
+        <p className="mt-2 text-ink-100">
+          <span className="text-gold-400">Why ({t.confidence}% sure):</span> {t.reasoning}
+        </p>
+      )}
+      {t.note && <p className="mt-1 text-ink-400">{t.note}</p>}
+      {t.events?.length > 0 && (
+        <p className="mt-1 text-xs text-ink-400">
+          Calendar considered: {t.events.slice(0, 4).join(', ')}
+        </p>
+      )}
+      {t.review && (
+        <div className="mt-3 rounded-md border border-gold-500/40 p-3">
+          <p className="text-gold-400">What it learned ({t.review.outcome.replace('_', ' ')})</p>
+          <p className="mt-1 text-ink-400">{t.review.whatHappened}</p>
+          <p className="mt-1 text-ink-100">{t.review.lesson}</p>
+        </div>
+      )}
+    </li>
+  );
+}
+
+export default function Agent() {
+  const qc = useQueryClient();
+  const [symbol, setSymbol] = useState('XAUUSD');
+  const [mustTrade, setMustTrade] = useState(false);
+  const { data, error } = useQuery({
+    queryKey: KEY,
+    queryFn: () => get('/admin/agent'),
+    refetchInterval: 15_000,
+  });
+  const refresh = () => qc.invalidateQueries({ queryKey: KEY });
+  const store = (d) => qc.setQueryData(KEY, d);
+  const run = useMutation({
+    mutationFn: () => post('/admin/agent/run', { symbol, mustTrade }),
+    onSettled: refresh,
+  });
+  const close = useMutation({
+    mutationFn: (id) => post(`/admin/agent/trades/${id}/close`),
+    onSuccess: store,
+  });
+  const auto = useMutation({
+    mutationFn: (on) => post('/admin/agent/auto', { auto: on, symbol }),
+    onSuccess: store,
+  });
+  const disconnect = useMutation({
+    mutationFn: () => post('/admin/agent/disconnect'),
+    onSuccess: store,
+  });
+
+  if (error) return <p className="text-loss">{error.message}</p>;
+  if (!data) return <p className="text-ink-400">Loading…</p>;
+  const a = data.account;
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="AI agent"
+        hint="ISI AI reads the market, the economic calendar and its own past lessons, then trades on a demo account only."
+      />
+      {!a && <Connect onDone={store} />}
+      {a && (
+        <Panel title="Demo account">
+          <p className="flex flex-wrap items-center gap-2 text-sm text-ink-100">
+            #{a.login} · {a.server}
+            <Tag tone={a.connected ? 'good' : 'warn'}>
+              {a.connected ? 'connected' : 'connecting…'}
+            </Tag>
+            {a.connected && (
+              <Tag tone={a.demo ? 'good' : 'bad'}>{a.demo ? 'demo' : 'NOT demo'}</Tag>
+            )}
+          </p>
+          {a.connected && (
+            <p className="mt-2 text-sm text-ink-400">
+              Balance {usd(a.balance)} · equity {usd(a.equity)}
+            </p>
+          )}
+          {a.error && <p className="mt-2 text-sm text-loss">{a.error}</p>}
+          {!a.connected && (
+            <p className="mt-2 text-xs text-ink-400">
+              The first connection can take a couple of minutes. This page checks again by itself.
+            </p>
+          )}
+          <div className="mt-4 flex flex-wrap items-end gap-3">
+            <label className="text-sm text-ink-400">
+              Market
+              <select value={symbol} onChange={(e) => setSymbol(e.target.value)} className={field}>
+                {data.symbols.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            <Button disabled={!a.connected} loading={run.isPending} onClick={() => run.mutate()}>
+              Let the AI trade now
+            </Button>
+          </div>
+          <label className="mt-3 flex items-center gap-2 text-sm text-ink-400">
+            <input
+              type="checkbox"
+              checked={mustTrade}
+              onChange={(e) => setMustTrade(e.target.checked)}
+            />
+            Practice trade: the AI must pick buy or sell instead of waiting
+          </label>
+          <label className="mt-2 flex items-center gap-2 text-sm text-ink-400">
+            <input
+              type="checkbox"
+              checked={data.auto}
+              onChange={(e) => auto.mutate(e.target.checked)}
+            />
+            Trade on its own every 15 minutes ({data.autoSymbol})
+          </label>
+          {(run.error || close.error || auto.error) && (
+            <p role="alert" className="mt-2 text-sm text-loss">
+              {(run.error || close.error || auto.error).message}
+            </p>
+          )}
+          <button
+            type="button"
+            className="mt-4 text-xs text-ink-400 underline"
+            onClick={() => disconnect.mutate()}
+          >
+            Disconnect this account
+          </button>
+        </Panel>
+      )}
+      <Panel title="Decisions and trades">
+        <p className="mb-3 text-sm text-ink-400">
+          Closed {data.record.closed} · won {data.record.won} · result {usd(data.record.profit)}
+        </p>
+        {data.trades.length === 0 && <p className="text-sm text-ink-400">Nothing yet.</p>}
+        <ul className="space-y-3">
+          {data.trades.map((t) => (
+            <Trade
+              key={t.id}
+              t={t}
+              onClose={close.mutate}
+              closing={close.isPending && close.variables === t.id}
+            />
+          ))}
+        </ul>
+      </Panel>
+      <Panel title="Lessons the agent now follows">
+        {data.lessons.length === 0 ? (
+          <p className="text-sm text-ink-400">
+            None yet. It writes one after each trade closes and reads them before the next.
+          </p>
+        ) : (
+          <ul className="list-disc space-y-2 pl-5 text-sm text-ink-100">
+            {data.lessons.map((l, i) => (
+              <li key={i}>
+                {l.lesson}{' '}
+                <span className="text-xs text-ink-400">
+                  ({l.symbol} {l.side}, {usd(l.result)})
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+    </div>
+  );
+}

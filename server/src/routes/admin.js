@@ -33,6 +33,7 @@ import { getProvider } from '../integrations/payments/index.js';
 import { applyResult } from '../services/billing.js';
 import { adminOpsRoutes } from './adminOps.js';
 import { adminStudioRoutes } from './adminStudio.js';
+import { adminAgentRoutes } from './adminAgent.js';
 
 const maskMaster = (m) => ({
   id: String(m._id),
@@ -159,6 +160,7 @@ export function adminRouter() {
 
   adminOpsRoutes(r);
   adminStudioRoutes(r);
+  adminAgentRoutes(r);
 
   return r;
 }

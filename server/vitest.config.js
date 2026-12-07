@@ -27,6 +27,7 @@ export default defineConfig({
       VERCEL: '',
       DEPLOY_TARGET: '',
       CRON_SECRET: '',
+      CALENDAR_FEED_URL: '',
     },
   },
 });

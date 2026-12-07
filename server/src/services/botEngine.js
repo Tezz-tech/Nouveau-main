@@ -373,7 +373,8 @@ export async function listSignals({ bot, limit = 50 } = {}) {
 // ---------- market events and AI usage ----------
 
 export const listEvents = () =>
-  MarketEvent.find({ at: { $gte: new Date(Date.now() - 86_400_000) } })
+  // The Studio list is for events typed by hand; the feed has its own calendar page.
+  MarketEvent.find({ source: { $ne: 'calendar' }, at: { $gte: new Date(Date.now() - 86_400_000) } })
     .sort({ at: 1 })
     .limit(200);
 

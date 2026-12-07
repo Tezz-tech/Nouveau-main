@@ -109,6 +109,8 @@ const schema = z.object({
   GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
   // Comma-separated RSS/Atom feed URLs whose headlines are shown to the AI as context (optional).
   NEWS_FEEDS: z.string().default(''),
+  // Economic calendar (this week's events, JSON, no key). Empty switches it off.
+  CALENDAR_FEED_URL: z.string().default('https://nfs.faireconomy.media/ff_calendar_thisweek.json'),
 
   // Seeding
   SEED_ADMIN_EMAIL: z.string().email().optional(),
