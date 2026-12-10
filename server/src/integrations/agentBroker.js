@@ -47,6 +47,7 @@ export function createLiveBroker({ token, region, sdk }) {
         password,
         magic: 776655,
         region,
+        reliability: 'regular', // a demo account does not need the dearer "high reliability" setting
       });
       if (account.state !== 'DEPLOYED' && account.state !== 'DEPLOYING') await account.deploy();
       return account.id;
