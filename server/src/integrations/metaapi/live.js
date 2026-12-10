@@ -224,7 +224,8 @@ export function createLiveMetaApi({ token, region, reliability = 'regular', sdk 
       const conn = account.getRPCConnection();
       await conn.connect();
       try {
-        await conn.waitSynchronized(60);
+        // A freshly created account can take a couple of minutes to finish its first sync.
+        await conn.waitSynchronized(150);
         return await conn.getAccountInformation();
       } finally {
         await conn.close();
