@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { env } from '../config/env.js';
 import { idParams } from '@nouveau/shared/trading';
 import { requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
@@ -40,6 +42,17 @@ export function adminAgentRoutes(r) {
   r.post('/calendar/refresh', async (_req, res) => res.json(await calendar({ refresh: true })));
 
   r.get('/agent', async (_req, res) => res.json(await agentState()));
+  // Which MetaApi key is this server using? A short one-way fingerprint, safe to show: lets an admin
+  // check the key set on the host is the one they meant, without the key itself ever being shown.
+  r.get('/agent/key', requireRole('super_admin'), (_req, res) =>
+    res.json({
+      mode: env.METAAPI_MODE,
+      fingerprint: env.METAAPI_TOKEN
+        ? createHash('sha256').update(env.METAAPI_TOKEN).digest('hex').slice(0, 8)
+        : null,
+      length: env.METAAPI_TOKEN?.length ?? 0,
+    }),
+  );
   r.post(
     '/agent/connect',
     requireRole('super_admin'),
