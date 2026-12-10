@@ -92,9 +92,15 @@ export function billingRouter(limiters) {
     res.json({ methods: await listMethods(req.user.id) });
   });
 
-  // Development only: stands in for the provider's checkout page. It builds the signed webhook the
-  // provider would send and delivers it through the same handler as the real route.
-  if (env.NODE_ENV !== 'production') {
+  // Stands in for the provider's checkout page. It builds the signed webhook the provider would
+  // send and delivers it through the same handler as the real route. Off in production unless a
+  // provider is deliberately in mock mode (a demo site); each payment is still checked against its
+  // own provider's mode below, so a live provider's payments can never be completed this way.
+  if (
+    env.NODE_ENV !== 'production' ||
+    env.PAYSTACK_MODE === 'mock' ||
+    env.NOWPAYMENTS_MODE === 'mock'
+  ) {
     r.post(
       '/mock/:id/complete',
       validate({ params: idParams, body: mockOutcomeSchema }),
