@@ -7,8 +7,9 @@ import { MasterAccount } from '../models/MasterAccount.js';
 import { Strategy } from '../models/Strategy.js';
 import { createStrategy, setStrategyStatus } from './strategies.js';
 import { AgentTrade } from '../models/AgentTrade.js';
+import { MarketEvent } from '../models/BotEngine.js';
 import { Setting } from '../models/Setting.js';
-import { decideTrade, reviewClosedTrade } from './ai.js';
+import { AiUnavailable, decideTrade, planDay, reviewClosedTrade } from './ai.js';
 import { audit } from './audit.js';
 import { getGlobalKill } from './bots.js';
 import { blackoutEvent, eventsAround } from './context.js';
@@ -308,8 +309,53 @@ export async function runAgent(actor, { symbol, mustTrade = false }, req) {
     });
     return view(trade);
   } catch (err) {
-    if (err.name === 'AiUnavailable' || err.constructor?.name === 'AiUnavailable')
-      throw new AppError(503, 'ai_unavailable', err.message);
+    if (err instanceof AiUnavailable) throw new AppError(503, 'ai_unavailable', err.message);
+    throw brokerError(err);
+  }
+}
+
+/** Ask the AI for today's plan across the agent's markets, using the economic calendar. */
+export async function planAgentDay(actor, req) {
+  const cfg = await connected();
+  const broker = getAgentBroker();
+  try {
+    const list = await broker.symbols(cfg.accountId);
+    const markets = [];
+    for (const symbol of AGENT_SYMBOLS) {
+      const brokerSymbol = resolveSymbol(list, symbol);
+      if (!brokerSymbol) continue;
+      const bars = await broker.candles(cfg.accountId, brokerSymbol, 200);
+      if (bars.length >= 60) {
+        const m = readMarket(bars);
+        markets.push({ symbol, ...m, closes: m.closes.slice(-20) });
+      }
+    }
+    if (!markets.length)
+      throw new AppError(409, 'no_prices', 'No fresh prices: the market looks closed.');
+    const from = new Date();
+    const events = (
+      await MarketEvent.find({
+        at: { $gte: new Date(from - 2 * 3_600_000), $lte: new Date(+from + 24 * 3_600_000) },
+        impact: { $in: ['high', 'medium'] },
+        $or: [{ affects: { $in: ['USD', 'EUR', 'GBP'] } }, { affects: { $size: 0 } }],
+      })
+        .sort({ at: 1 })
+        .limit(25)
+    ).map((e) => ({
+      title: e.title,
+      currency: e.affects.join(','),
+      impact: e.impact,
+      hoursFromNow: Number(((e.at - from) / 3_600_000).toFixed(1)),
+      forecast: e.forecast,
+      previous: e.previous,
+    }));
+    const plan = await planDay({ user: actor, markets, events, lessons: await lessons(5) });
+    const saved = { ...plan, at: new Date().toISOString(), eventsConsidered: events.length };
+    await Setting.updateOne({ key: 'aiAgentPlan' }, { value: saved }, { upsert: true });
+    await audit(req, { actor, action: 'agent.planned' });
+    return saved;
+  } catch (err) {
+    if (err instanceof AiUnavailable) throw new AppError(503, 'ai_unavailable', err.message);
     throw brokerError(err);
   }
 }
@@ -460,6 +506,7 @@ export async function agentState() {
     auto: Boolean(cfg?.auto),
     autoSymbol: cfg?.autoSymbol ?? 'XAUUSD',
     strategySlug: cfg?.strategySlug ?? null,
+    plan: (await Setting.findOne({ key: 'aiAgentPlan' }))?.value ?? null,
     symbols: AGENT_SYMBOLS,
     trades: rows.map((t) => ({ ...view(t), floating: floating[t.positionId] })),
     lessons: await lessons(10),

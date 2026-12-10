@@ -202,3 +202,100 @@ describe('offering the agent to customers', () => {
     expect(res.body.error.code).toBe('demo_only');
   });
 });
+
+describe('the daily plan', () => {
+  it('is written from prices and the calendar, saved, and shown on the agent page', async () => {
+    await Promise.all([AgentTrade, MarketEvent, Setting].map((m) => m.deleteMany({})));
+    await call('post', '/agent/connect', DETAILS);
+    await MarketEvent.create({
+      title: 'US CPI',
+      at: new Date(Date.now() + 3 * 3_600_000),
+      affects: ['USD'],
+      impact: 'high',
+      forecast: '3.1%',
+    });
+    let prompt = '';
+    setAi({
+      kind: 'mock',
+      model: 'mock',
+      call: async (a) => {
+        prompt = a.prompt;
+        return {
+          data: {
+            summary: 'Gold leans up but CPI is the risk.',
+            markets: [
+              {
+                symbol: 'XAUUSD',
+                bias: 'buy',
+                confidence: 60,
+                entryPlan: 'Buy a pullback to the 20 average after CPI settles.',
+                avoid: '30 minutes either side of CPI',
+              },
+            ],
+            keyEvents: ['US CPI'],
+          },
+          usage: { prompt: 1, output: 1 },
+        };
+      },
+    });
+    const res = await call('post', '/agent/plan');
+    expect(res.status).toBe(200);
+    expect(res.body.plan.markets[0].symbol).toBe('XAUUSD');
+    expect(prompt).toContain('US CPI');
+    const state = await call('get', '/agent');
+    expect(state.body.plan.summary).toContain('CPI');
+    expect(state.body.plan.eventsConsidered).toBe(1);
+  });
+});
+
+describe('a busy AI provider', () => {
+  const sdkWith = (failures, message) => {
+    let calls = 0;
+    return {
+      calls: () => calls,
+      sdk: {
+        GoogleGenAI: class {
+          models = {
+            generateContent: async () => {
+              if (++calls <= failures) throw new Error(message);
+              return { text: '{"ok":true}', usageMetadata: {} };
+            },
+          };
+        },
+      },
+    };
+  };
+
+  it('is tried again after a "high demand" spell, and gives up after three tries', async () => {
+    const { createGemini, verdictSchema } = await import('../src/services/ai.js');
+    const busy = '{"error":{"code":503,"message":"high demand","status":"UNAVAILABLE"}}';
+    const a = sdkWith(2, busy);
+    const out = await createGemini({ apiKey: 'k', model: 'm', sdk: a.sdk, retryDelayMs: 1 }).call({
+      system: '',
+      prompt: '',
+      schema: verdictSchema,
+    });
+    expect(out.text).toBe('{"ok":true}');
+    expect(a.calls()).toBe(3);
+
+    const b = sdkWith(9, busy);
+    await expect(
+      createGemini({ apiKey: 'k', model: 'm', sdk: b.sdk, retryDelayMs: 1 }).call({
+        system: '',
+        prompt: '',
+        schema: verdictSchema,
+      }),
+    ).rejects.toThrow(/high demand/);
+    expect(b.calls()).toBe(3);
+
+    const c2 = sdkWith(1, 'API key not valid');
+    await expect(
+      createGemini({ apiKey: 'k', model: 'm', sdk: c2.sdk, retryDelayMs: 1 }).call({
+        system: '',
+        prompt: '',
+        schema: verdictSchema,
+      }),
+    ).rejects.toThrow(/not valid/);
+    expect(c2.calls()).toBe(1); // a bad key is not retried
+  });
+});

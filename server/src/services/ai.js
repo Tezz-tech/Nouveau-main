@@ -132,6 +132,21 @@ export function createMockAi() {
           usage,
         };
       }
+      if (kind === 'plan')
+        return {
+          data: {
+            summary: 'Mock plan (no real analysis): follow the averages and avoid listed news.',
+            markets: input.markets.map((m) => ({
+              symbol: m.symbol,
+              bias: m.ema20 >= m.ema50 ? 'buy' : 'sell',
+              confidence: 50,
+              entryPlan: 'Mock: enter in the direction of the averages after a small pullback.',
+              avoid: '',
+            })),
+            keyEvents: [],
+          },
+          usage,
+        };
       if (kind === 'review')
         return {
           data: {
@@ -176,7 +191,7 @@ export function createMockAi() {
  * options (`responseMimeType`, `responseJsonSchema`) and the usage fields were checked against the
  * installed SDK's type definitions. It has not been run against a real key.
  */
-export function createGemini({ apiKey, model, sdk }) {
+export function createGemini({ apiKey, model, sdk, retryDelayMs = 2000 }) {
   let client;
   const get = async () => {
     if (client) return client;
@@ -191,19 +206,36 @@ export function createGemini({ apiKey, model, sdk }) {
       const ai = await get();
       // A big schema (the strategy format) is refused by the provider as "too many states", so for
       // those the format is given in the prompt instead, and our own schema check still decides.
-      const run = ai.models.generateContent({
-        model,
-        contents: loose
-          ? `${prompt}\n\nAnswer with one JSON object that matches this JSON Schema exactly:\n${JSON.stringify(jsonSchema(schema))}`
-          : prompt,
-        config: {
-          systemInstruction: system,
-          temperature: 0.2,
-          maxOutputTokens: loose ? 4096 : 2048,
-          responseMimeType: 'application/json',
-          ...(loose ? {} : { responseJsonSchema: jsonSchema(schema) }),
-        },
-      });
+      // The provider has short busy spells ("high demand", 429, 503). Try again a couple of times.
+      const attempt = async (n = 0) => {
+        try {
+          return await ai.models.generateContent({
+            model,
+            contents: loose
+              ? `${prompt}\n\nAnswer with one JSON object that matches this JSON Schema exactly:\n${JSON.stringify(jsonSchema(schema))}`
+              : prompt,
+            config: {
+              systemInstruction: system,
+              temperature: 0.2,
+              maxOutputTokens: loose ? 4096 : 2048,
+              responseMimeType: 'application/json',
+              ...(loose ? {} : { responseJsonSchema: jsonSchema(schema) }),
+            },
+          });
+        } catch (err) {
+          if (
+            n < 2 &&
+            /"code":\s*(429|500|503)|UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded|high demand/i.test(
+              String(err?.message ?? err),
+            )
+          ) {
+            await new Promise((r) => setTimeout(r, retryDelayMs * (n + 1)));
+            return attempt(n + 1);
+          }
+          throw err;
+        }
+      };
+      const run = attempt();
       const res = await Promise.race([
         run,
         new Promise((_, rej) =>
@@ -499,6 +531,42 @@ export async function decideTrade({ user, symbol, market, events, lessons, mustT
     prompt,
     schema,
     input: { market, mustTrade },
+  });
+}
+
+const planSchema = z
+  .object({
+    summary: z.string().trim().min(10).max(500),
+    markets: z
+      .array(
+        z
+          .object({
+            symbol: z.enum(['XAUUSD', 'EURUSD', 'GBPUSD']),
+            bias: z.enum(['buy', 'sell', 'neutral']),
+            confidence: z.number().int().min(0).max(100),
+            entryPlan: z.string().trim().min(10).max(300),
+            avoid: z.string().trim().max(200).default(''),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(3),
+    keyEvents: z.array(z.string().trim().max(160)).max(5).default([]),
+  })
+  .strict();
+
+/** The day's game plan: a lean per market, how to enter, and when to stay out, from prices and the calendar. */
+export async function planDay({ user, markets, events, lessons }) {
+  const system = `You write the day's trading plan for an intraday agent on a demo account, from 15-minute prices and the economic calendar. For each market give a bias (buy, sell or neutral), a confidence, how you would enter (the kind of setup and the confirmation you need, not exact prices), and the times or events to stay out around. Name the calendar events that matter most today and how they could move each market. Use the lessons from past trades if they apply. Be honest when the case is weak: neutral is allowed. ${SAFETY}`;
+  const prompt = `<markets>${JSON.stringify(markets)}</markets>\n<calendar>${JSON.stringify(events)}</calendar>\n<lessons_from_past_trades>${JSON.stringify(lessons)}</lessons_from_past_trades>`;
+  return run({
+    kind: 'plan',
+    user,
+    summary: `Plan for ${markets.length} markets`,
+    system,
+    prompt,
+    schema: planSchema,
+    input: { markets },
   });
 }
 

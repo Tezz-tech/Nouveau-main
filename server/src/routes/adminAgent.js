@@ -6,6 +6,7 @@ import {
   AGENT_SYMBOLS,
   agentState,
   closeAgentTrade,
+  planAgentDay,
   publishAgentStrategy,
   connectAgent,
   disconnectAgent,
@@ -53,6 +54,9 @@ export function adminAgentRoutes(r) {
   );
   r.post('/agent/auto', validate({ body: autoSchema }), async (req, res) =>
     res.json(await setAgentAuto(actor(req), req.body, req)),
+  );
+  r.post('/agent/plan', async (req, res) =>
+    res.json({ plan: await planAgentDay(actor(req), req) }),
   );
   r.post('/agent/run', validate({ body: runSchema }), async (req, res) =>
     res.json({ decision: await runAgent(actor(req), req.body, req) }),

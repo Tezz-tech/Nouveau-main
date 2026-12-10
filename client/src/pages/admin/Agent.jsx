@@ -144,6 +144,10 @@ export default function Agent() {
     mutationFn: (on) => post('/admin/agent/auto', { auto: on, symbol }),
     onSuccess: store,
   });
+  const plan = useMutation({
+    mutationFn: () => post('/admin/agent/plan'),
+    onSuccess: refresh,
+  });
   const publish = useMutation({
     mutationFn: () => post('/admin/agent/publish'),
     onSuccess: store,
@@ -256,6 +260,61 @@ export default function Agent() {
           >
             Disconnect this account
           </button>
+        </Panel>
+      )}
+      {a && (
+        <Panel title="Today's plan from the economic calendar">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              size="sm"
+              disabled={!a.connected}
+              loading={plan.isPending}
+              onClick={() => plan.mutate()}
+            >
+              {data.plan ? 'Plan again' : 'Plan the day'}
+            </Button>
+            {data.plan && (
+              <span className="text-xs text-ink-400">
+                Written {when(data.plan.at)} using {data.plan.eventsConsidered} calendar events
+              </span>
+            )}
+          </div>
+          {plan.error && (
+            <p role="alert" className="mt-2 text-sm text-loss">
+              {plan.error.message}
+            </p>
+          )}
+          {data.plan && (
+            <div className="mt-4 space-y-3 text-sm">
+              <p className="text-ink-100">{data.plan.summary}</p>
+              <ul className="grid gap-3 sm:grid-cols-3">
+                {data.plan.markets.map((m) => (
+                  <li key={m.symbol} className="rounded-lg border border-navy-700 p-3">
+                    <p className="flex items-center gap-2 text-ink-100">
+                      <strong>{m.symbol}</strong>
+                      <Tag tone={m.bias === 'buy' ? 'good' : m.bias === 'sell' ? 'bad' : 'plain'}>
+                        {m.bias}
+                      </Tag>
+                      <span className="text-xs text-ink-400">{m.confidence}%</span>
+                    </p>
+                    <p className="mt-2 text-ink-400">
+                      <span className="text-gold-400">How it would enter:</span> {m.entryPlan}
+                    </p>
+                    {m.avoid && (
+                      <p className="mt-1 text-ink-400">
+                        <span className="text-gold-400">Stays out:</span> {m.avoid}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {data.plan.keyEvents.length > 0 && (
+                <p className="text-xs text-ink-400">
+                  Key events: {data.plan.keyEvents.join(' · ')}
+                </p>
+              )}
+            </div>
+          )}
         </Panel>
       )}
       <Panel title="Decisions and trades">
