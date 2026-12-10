@@ -175,3 +175,30 @@ describe('the economic calendar', () => {
     ).rejects.toThrow(/list/);
   });
 });
+
+describe('offering the agent to customers', () => {
+  it('turns the demo account into a live strategy once, and refuses a real account', async () => {
+    await Promise.all([AgentTrade, MarketEvent, Setting].map((m) => m.deleteMany({})));
+    await Setting.deleteMany({});
+    await call('post', '/agent/connect', DETAILS);
+    const first = await call('post', '/agent/publish');
+    expect(first.status).toBe(200);
+    expect(first.body.strategySlug).toBe('isi-ai-gold');
+    const { Strategy } = await import('../src/models/Strategy.js');
+    const s = await Strategy.findOne({ slug: 'isi-ai-gold' });
+    expect(s.status).toBe('live');
+    expect(s.copyFactoryStrategyId).toBeTruthy();
+    const again = await call('post', '/agent/publish');
+    expect(again.status).toBe(200);
+    expect(await Strategy.countDocuments({ slug: 'isi-ai-gold' })).toBe(1);
+  });
+
+  it('is refused for a real-money account', async () => {
+    setAgentBroker(createMockBroker({ type: 'ACCOUNT_TRADE_MODE_REAL' }));
+    await Setting.deleteMany({});
+    await call('post', '/agent/connect', DETAILS);
+    const res = await call('post', '/agent/publish');
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('demo_only');
+  });
+});

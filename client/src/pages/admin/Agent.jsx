@@ -144,6 +144,10 @@ export default function Agent() {
     mutationFn: (on) => post('/admin/agent/auto', { auto: on, symbol }),
     onSuccess: store,
   });
+  const publish = useMutation({
+    mutationFn: () => post('/admin/agent/publish'),
+    onSuccess: store,
+  });
   const disconnect = useMutation({
     mutationFn: () => post('/admin/agent/disconnect'),
     onSuccess: store,
@@ -210,6 +214,36 @@ export default function Agent() {
             />
             Trade on its own every 15 minutes ({data.autoSymbol})
           </label>
+          {a.connected && (
+            <div className="mt-4 rounded-md border border-gold-500/40 p-3 text-sm">
+              {data.strategySlug ? (
+                <p className="text-ink-100">
+                  Offered to customers as the strategy <strong>{data.strategySlug}</strong>. What
+                  the agent trades on this account is copied to subscribers.
+                </p>
+              ) : (
+                <>
+                  <p className="text-ink-400">
+                    Let customers copy this agent. This turns the account into a copy-trading master
+                    and publishes a strategy. MetaApi bills copy trading as a paid option.
+                  </p>
+                  <Button
+                    size="sm"
+                    className="mt-2"
+                    loading={publish.isPending}
+                    onClick={() => publish.mutate()}
+                  >
+                    Offer the AI as a strategy
+                  </Button>
+                </>
+              )}
+              {publish.error && (
+                <p role="alert" className="mt-2 text-loss">
+                  {publish.error.message}
+                </p>
+              )}
+            </div>
+          )}
           {(run.error || close.error || auto.error) && (
             <p role="alert" className="mt-2 text-sm text-loss">
               {(run.error || close.error || auto.error).message}

@@ -187,6 +187,15 @@ export function createLiveMetaApi({ token, region, reliability = 'regular', sdk 
     provisionSubscriberAccount: guard((input) => create(input, 'SUBSCRIBER')),
     provisionMaster: guard((input) => create(input, 'PROVIDER')),
 
+    /** Add the PROVIDER role to an account that already exists (CopyFactory is a paid MetaApi option). */
+    enableProvider: guard(async (id) => {
+      const account = await accounts().getAccount(id);
+      if (!account.copyFactoryRoles?.includes('PROVIDER'))
+        await account.enableCopyFactoryApi(['PROVIDER'], 1);
+      await account.waitDeployed(180);
+      await account.waitConnected(180, 1000);
+    }),
+
     updateCredentials: guard(async (id, { password }) => {
       const account = await accounts().getAccount(id);
       await account.update({

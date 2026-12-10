@@ -6,6 +6,7 @@ import {
   AGENT_SYMBOLS,
   agentState,
   closeAgentTrade,
+  publishAgentStrategy,
   connectAgent,
   disconnectAgent,
   runAgent,
@@ -43,6 +44,9 @@ export function adminAgentRoutes(r) {
     requireRole('super_admin'),
     validate({ body: connectSchema }),
     async (req, res) => res.json(await connectAgent(actor(req), req.body, req)),
+  );
+  r.post('/agent/publish', requireRole('super_admin'), async (req, res) =>
+    res.json(await publishAgentStrategy(actor(req), req)),
   );
   r.post('/agent/disconnect', requireRole('super_admin'), async (req, res) =>
     res.json(await disconnectAgent(actor(req), req)),

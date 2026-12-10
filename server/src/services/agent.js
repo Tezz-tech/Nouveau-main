@@ -2,6 +2,10 @@ import { atr, ema, rsi } from '@nouveau/shared/indicators';
 import { AppError } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
 import { getAgentBroker } from '../integrations/agentBroker.js';
+import { getMetaApi } from '../integrations/metaapi/index.js';
+import { MasterAccount } from '../models/MasterAccount.js';
+import { Strategy } from '../models/Strategy.js';
+import { createStrategy, setStrategyStatus } from './strategies.js';
 import { AgentTrade } from '../models/AgentTrade.js';
 import { Setting } from '../models/Setting.js';
 import { decideTrade, reviewClosedTrade } from './ai.js';
@@ -67,6 +71,72 @@ export async function disconnectAgent(actor, req) {
     .catch((err) => logger.warn({ err: err.message }, 'Could not remove the agent account'));
   await writeConfig(null);
   await audit(req, { actor, action: 'agent.disconnected' });
+  return agentState();
+}
+
+/**
+ * Offer the agent's demo account to customers as a strategy they can copy: the account becomes a
+ * copy-trading master and a live strategy is created on it. Whatever the agent trades there, the
+ * customers' accounts copy. Idempotent.
+ */
+export async function publishAgentStrategy(actor, req) {
+  const cfg = await connected();
+  if (cfg.strategySlug) return agentState();
+  const broker = getAgentBroker();
+  let info;
+  try {
+    info = await broker.info(cfg.accountId);
+    if (info.type !== DEMO)
+      throw new AppError(409, 'demo_only', 'Only a demo account can be offered this way.');
+    await getMetaApi().enableProvider(cfg.accountId);
+    await broker.reset(cfg.accountId);
+  } catch (err) {
+    throw brokerError(err);
+  }
+  const master =
+    (await MasterAccount.findOne({ metaApiAccountId: cfg.accountId })) ??
+    (await MasterAccount.create({
+      label: 'ISI AI demo account',
+      platform: cfg.platform,
+      server: cfg.server,
+      broker: info.broker,
+      metaApiAccountId: cfg.accountId,
+      connectionState: 'connected',
+      currency: info.currency,
+      balance: Math.round(info.balance * 100),
+      equity: Math.round(info.equity * 100),
+    }));
+  const slug = 'isi-ai-gold';
+  const strategy =
+    (await Strategy.findOne({ slug })) ??
+    (await createStrategy(
+      actor,
+      {
+        name: 'ISI AI Agent',
+        slug,
+        tagline: 'An AI that reads the market and the economic calendar before it trades.',
+        description:
+          'ISI AI studies short-term price action together with the day’s economic calendar, then buys, sells or waits. After every closed trade it writes down what it learned and reads those lessons before the next decision.',
+        whatItDoes:
+          'Trades gold and major currency pairs with a stop loss on every trade, stays out around high-impact news, and keeps each position small.',
+        badMonth:
+          'Some months lose money. The AI can misread a move, and news can still jump the price past a stop. Never put in money you cannot afford to lose.',
+        riskLevel: 3,
+        markets: ['XAUUSD', 'EURUSD', 'GBPUSD'],
+        timeframe: 'M15',
+        style: 'AI agent',
+        plans: [
+          { interval: 'monthly', priceUsdCents: 2900 },
+          { interval: 'quarterly', priceUsdCents: 7500 },
+        ],
+        minAccountBalanceUsdCents: 10_000,
+        masterAccountId: String(master._id),
+      },
+      req,
+    ));
+  if (strategy.status !== 'live') await setStrategyStatus(actor, strategy._id, 'live', req);
+  await writeConfig({ ...cfg, strategySlug: slug, masterId: String(master._id) });
+  await audit(req, { actor, action: 'agent.published', meta: { slug } });
   return agentState();
 }
 
@@ -389,6 +459,7 @@ export async function agentState() {
     account,
     auto: Boolean(cfg?.auto),
     autoSymbol: cfg?.autoSymbol ?? 'XAUUSD',
+    strategySlug: cfg?.strategySlug ?? null,
     symbols: AGENT_SYMBOLS,
     trades: rows.map((t) => ({ ...view(t), floating: floating[t.positionId] })),
     lessons: await lessons(10),

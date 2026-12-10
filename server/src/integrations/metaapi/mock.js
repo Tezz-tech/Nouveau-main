@@ -116,6 +116,7 @@ export function createMockMetaApi({ speed = 1, chaos = false, seed = 42, now = D
       accounts.set(id, makeAccount(id, input, 'PROVIDER'));
       return { metaApiAccountId: id };
     },
+    async enableProvider() {},
     async updateCredentials(id, { password }) {
       const a = need(id);
       a.failure =

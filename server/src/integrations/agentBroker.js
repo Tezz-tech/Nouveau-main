@@ -55,6 +55,9 @@ export function createLiveBroker({ token, region, sdk }) {
       const a = await accounts().getAccount(id);
       return { state: a.state, connected: a.connectionStatus === 'CONNECTED' };
     },
+    reset: async (id) => {
+      connections.delete(id);
+    },
     async remove(id) {
       connections.delete(id);
       await (await accounts().getAccount(id)).remove();
@@ -110,6 +113,7 @@ export function createMockBroker({ type = 'ACCOUNT_TRADE_MODE_DEMO' } = {}) {
     positionsMap: positions,
     provision: async () => 'mock-agent-account',
     state: async () => ({ state: 'DEPLOYED', connected: true }),
+    reset: async () => {},
     remove: async () => {},
     info: async () => ({ type, currency: 'USD', balance, equity: balance, broker: 'Simulated' }),
     positions: async () => [...positions.values()],
