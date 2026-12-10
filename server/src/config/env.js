@@ -140,6 +140,11 @@ export function loadEnv(source = process.env) {
     throw new Error(
       'Invalid environment configuration:\n  GEMINI_API_KEY is required when AI_MODE=live',
     );
+  const clientOriginList = (e) =>
+    (e.CLIENT_ORIGINS === 'http://localhost:5173' && e.RENDER_EXTERNAL_URL
+      ? e.RENDER_EXTERNAL_URL.replace(/\/+$/, '')
+      : e.CLIENT_ORIGINS
+    ).split(',');
   const need = (cond, msg) => {
     if (cond) throw new Error(`Invalid environment configuration:\n  ${msg}`);
   };
@@ -178,8 +183,10 @@ export function loadEnv(source = process.env) {
     ...env,
     JWT_ACCESS_SECRET: env.JWT_ACCESS_SECRET ?? DEV_JWT_SECRET,
     ENCRYPTION_KEYS: env.ENCRYPTION_KEYS ?? DEV_ENC_KEYS,
-    clientOrigins: env.CLIENT_ORIGINS.split(',').map((s) => s.trim()),
-    clientUrl: env.CLIENT_ORIGINS.split(',')[0].trim(),
+    // Left at the localhost default on Render, the site's own address is the right one (one service
+    // serves both the API and the pages), so checkout and return links do not point at localhost.
+    clientOrigins: clientOriginList(env).map((s) => s.trim()),
+    clientUrl: clientOriginList(env)[0].trim(),
     newsFeeds: env.NEWS_FEEDS.split(',')
       .map((s) => s.trim())
       .filter(Boolean),
