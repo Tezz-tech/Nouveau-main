@@ -40,17 +40,17 @@ const connected = async () => {
 const brokerError = (err) =>
   err instanceof AppError
     ? err
-    : new AppError(
-        502,
+    : // 424, not 502: only admins see these, and a 5xx hides the reason in production.
+      new AppError(
+        424,
         'broker_error',
         `The broker connection failed: ${err.message.slice(0, 160)}`,
       );
 
 export async function connectAgent(actor, { platform, server, login, password }, req) {
-  const broker = getAgentBroker();
   let accountId;
   try {
-    accountId = await broker.provision({
+    accountId = await getAgentBroker().provision({
       name: `AI agent demo ${login}`,
       platform,
       server,
