@@ -70,7 +70,7 @@ const schema = z.object({
   METAAPI_RELIABILITY: z.enum(['regular', 'high']).default('regular'),
   METAAPI_COST_PER_ACCOUNT_USD: z.coerce.number().min(0).default(0), // for the admin cost estimate
   // Account linking and monitoring
-  LINK_TIMEOUT_SECONDS: z.coerce.number().int().default(120),
+  LINK_TIMEOUT_SECONDS: z.coerce.number().int().default(240),
   MAX_ACCOUNTS_PER_USER: z.coerce.number().int().default(5),
   ACCOUNT_DISCONNECT_GRACE_MINUTES: z.coerce.number().int().default(60),
   IDLE_UNDEPLOY_DAYS: z.coerce.number().int().default(7),

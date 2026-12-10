@@ -54,7 +54,7 @@ To rotate: add `2:<new key>`, deploy, re-encrypt old data, then retire key 1.
 | `METAAPI_REGION`                   |                                         | For example `london`, `new-york`, `singapore`      |
 | `METAAPI_RELIABILITY`              | `regular`                               | `regular` or `high` (set per account at creation)  |
 | `METAAPI_COST_PER_ACCOUNT_USD`     | `0`                                     | Used only for the admin cost estimate              |
-| `LINK_TIMEOUT_SECONDS`             | `120`                                   | How long to wait for a new account to connect      |
+| `LINK_TIMEOUT_SECONDS`             | `240`                                   | How long to wait for a new account to connect      |
 | `MAX_ACCOUNTS_PER_USER`            | `5`                                     |                                                    |
 | `ACCOUNT_DISCONNECT_GRACE_MINUTES` | `60`                                    | Disconnected this long: copying is paused          |
 | `IDLE_UNDEPLOY_DAYS`               | `7`                                     | Undeploy accounts with no active copying this long |

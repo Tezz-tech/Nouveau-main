@@ -61,7 +61,7 @@ try {
   await page.getByLabel('Trading password').fill(BROKER_PASSWORD);
   await shot('link-form');
   await page.getByRole('button', { name: 'Connect account' }).click();
-  await page.getByText('Your account is connected.').waitFor({ timeout: 300_000 });
+  await page.getByText('Your account is connected.').waitFor({ timeout: 540_000 });
   await shot('linked');
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByText('What you pay').waitFor();
