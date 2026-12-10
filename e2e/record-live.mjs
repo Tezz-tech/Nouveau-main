@@ -10,7 +10,7 @@
  *   ADMIN_EMAIL=... ADMIN_PASSWORD=... \
  *   AGENT_SERVER=Exness-MT5Trial10 AGENT_LOGIN=486428822 AGENT_PASSWORD=... \
  *   CUSTOMER_SERVER=Exness-MT5Trial9 CUSTOMER_LOGIN=477984299 CUSTOMER_PASSWORD=... \
- *   node e2e/record-live.mjs [--from=2]     -> demo-recording/live-video/*.webm
+ *   node e2e/record-live.mjs [--from=2] [--to=1]  -> demo-recording/live-video/*.webm
  *
  * Passwords come from the environment, never from this file. Both broker accounts must be DEMO.
  * Slow broker connections are narrated on screen, so waits do not look like a freeze.
@@ -40,7 +40,8 @@ const missing = need.filter((k) => !process.env[k]);
 if (missing.length) throw new Error(`Set: ${missing.join(', ')}`);
 const E = process.env;
 const SITE = E.SITE.replace(/\/+$/, '');
-const email = `customer-${Date.now()}@example.com`;
+const email = E.CUSTOMER_EMAIL ?? `customer-${Date.now()}@example.com`;
+const SIM = Boolean(process.env.SIMULATED);
 const FROM = Number(process.argv.find((a) => a.startsWith('--from='))?.slice(7) ?? 1);
 
 const OVERLAY = () => {
@@ -123,24 +124,32 @@ async function waitFor(loc, caption, timeout) {
 async function adminSignIn() {
   await go('/admin');
   const emailBox = page.getByLabel('Email');
+  // The page loads in pieces: wait until either the sign-in form or the admin menu is really there.
+  await emailBox
+    .or(page.getByText('Sign out', { exact: true }))
+    .first()
+    .waitFor();
   if (await emailBox.isVisible().catch(() => false)) {
     await type(emailBox, E.ADMIN_EMAIL);
     await fillSecret(page.getByLabel('Password'), E.ADMIN_PASSWORD);
     await click(page.getByRole('button', { name: 'Sign in' }));
   }
-  await page
-    .getByText(/AI agent/i)
-    .first()
-    .waitFor();
+  await page.getByText('Sign out', { exact: true }).first().waitFor();
   await sleep(1000);
 }
 
-const part = (n) => n >= FROM;
+const TO = Number(process.argv.find((a) => a.startsWith('--to='))?.slice(5) ?? 9);
+const part = (n) => n >= FROM && n <= TO;
 
 try {
   // ---------------- 1. Admin: calendar, connect the AI, plan, offer ----------------
   if (part(1)) {
     await adminSignIn();
+    if (SIM)
+      await say(
+        'Demo: the broker accounts in this video are simulated. The AI and the economic calendar are real.',
+        5500,
+      );
     await go('/admin/calendar');
     await say(
       'Every day the system pulls the economic calendar: the news that can move the market.',
@@ -280,7 +289,7 @@ try {
       4000,
     );
     // Give the copy a moment, then show the customer's side.
-    await sleep(20_000);
+    await sleep(SIM ? 45_000 : 20_000);
     await context.clearCookies();
     await page.evaluate(() => localStorage.clear()).catch(() => {});
     await go('/login');
@@ -304,6 +313,8 @@ try {
       .getByText(/What it learned/)
       .first()
       .scrollIntoViewIfNeeded();
+    await page.mouse.wheel(0, 260); // lift the lesson clear of the caption bar
+    await sleep(800);
     await say(
       'That lesson is read before its next decision, so it improves with every trade.',
       6000,
