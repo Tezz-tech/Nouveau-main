@@ -56,14 +56,22 @@ try {
   await page.getByRole('button', { name: /^Choose / }).click();
   await page.getByRole('checkbox').click();
   await page.getByRole('button', { name: 'I understand and accept' }).click();
-  await page.getByLabel('Broker server').fill(BROKER_SERVER);
-  await page.getByLabel('Account number').fill(BROKER_LOGIN);
-  await page.getByLabel('Trading password').fill(BROKER_PASSWORD);
-  await shot('link-form');
-  await page.getByRole('button', { name: 'Connect account' }).click();
-  await page.getByText('Your account is connected.').waitFor({ timeout: 540_000 });
-  await shot('linked');
-  await page.getByRole('button', { name: 'Continue' }).click();
+  if (process.env.SKIP_LINK) {
+    // Payment-only rehearsal: no broker account yet.
+    await page
+      .getByRole('link', { name: /Skip for now/ })
+      .or(page.getByRole('button', { name: /Skip for now/ }))
+      .click();
+  } else {
+    await page.getByLabel('Broker server').fill(BROKER_SERVER);
+    await page.getByLabel('Account number').fill(BROKER_LOGIN);
+    await page.getByLabel('Trading password').fill(BROKER_PASSWORD);
+    await shot('link-form');
+    await page.getByRole('button', { name: 'Connect account' }).click();
+    await page.getByText('Your account is connected.').waitFor({ timeout: 540_000 });
+    await shot('linked');
+    await page.getByRole('button', { name: 'Continue' }).click();
+  }
   await page.getByText('What you pay').waitFor();
   await shot('plan');
   await page.getByRole('button', { name: 'Continue to payment' }).click();
@@ -73,6 +81,11 @@ try {
   await page.getByRole('button', { name: 'Pay successfully', exact: true }).click();
   await page.getByRole('heading', { name: /You're all set/ }).waitFor();
   await shot('paid');
+  if (process.env.SKIP_LINK) {
+    console.log(`payment OK for ${email} (no broker account linked)`);
+    await browser.close();
+    process.exit(0);
+  }
   await page.goto(`${SITE}/app`);
   await page.getByText('Nouveau is trading for you').waitFor({ timeout: 120_000 });
   await shot('home');
