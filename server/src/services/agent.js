@@ -9,29 +9,57 @@ import { createStrategy, setStrategyStatus } from './strategies.js';
 import { AgentTrade } from '../models/AgentTrade.js';
 import { MarketEvent } from '../models/BotEngine.js';
 import { Setting } from '../models/Setting.js';
-import { AiUnavailable, decideTrade, planDay, reviewClosedTrade } from './ai.js';
+import {
+  AiUnavailable,
+  decideTrade,
+  manageTrades,
+  planDay,
+  rankSetups,
+  reviewClosedTrade,
+} from './ai.js';
 import { audit } from './audit.js';
 import { getGlobalKill } from './bots.js';
 import { blackoutEvent, eventsAround } from './context.js';
+import {
+  AGENT_TIERS,
+  TIER_KEYS,
+  betterStop,
+  canAddTo,
+  capsCheck,
+  clampRisk,
+  openRiskOf,
+  rMultiple,
+  riskBase,
+  sizeTrade,
+  tierOf,
+  worthReviewing,
+} from './agentRisk.js';
 
 /**
  * The AI agent. It reads the market, the economic calendar and its own past lessons, then decides to
  * buy, sell or wait. It trades ONLY on a demo account, and the code (not the AI) enforces that, the
- * stop loss, the size, the number of open trades and the news pause. After each trade closes the AI
- * writes down a lesson, which it is shown before every later decision.
+ * stop loss, the size, the risk per trade, the daily loss limit, the total risk open at once and the
+ * news pause (see agentRisk.js). The AI only picks side, stop shape and a risk inside the allowed
+ * range. After each trade closes it writes a lesson, which it reads before every later decision.
+ *
+ * Two tiers run side by side, each on its own demo account and strategy: "standard" and "micro".
  */
-export const AGENT_SYMBOLS = ['XAUUSD', 'EURUSD', 'GBPUSD'];
-const MAX_OPEN = 3;
-const RISK_PCT = 0.5;
-const MAX_LOTS = 0.1;
+export const AGENT_SYMBOLS = AGENT_TIERS.standard.symbols;
 const NEWS_PAUSE_MINUTES = 30;
+const REVIEW_EVERY_MS = 30 * 60_000;
 const DEMO = 'ACCOUNT_TRADE_MODE_DEMO';
 
-const readConfig = async () => (await Setting.findOne({ key: 'aiAgent' }))?.value ?? null;
-const writeConfig = (value) => Setting.updateOne({ key: 'aiAgent' }, { value }, { upsert: true });
+const configKey = (tier) => (tier === 'standard' ? 'aiAgent' : `aiAgent:${tier}`);
+const readConfig = async (tier = 'standard') =>
+  (await Setting.findOne({ key: configKey(tier) }))?.value ?? null;
+const writeConfig = (tier, value) =>
+  Setting.updateOne({ key: configKey(tier) }, { value }, { upsert: true });
+/** Trades of one tier. Older rows have no tier and are standard. */
+const ofTier = (tier) =>
+  tier === 'standard' ? { $or: [{ tier: 'standard' }, { tier: { $exists: false } }] } : { tier };
 
-const connected = async () => {
-  const cfg = await readConfig();
+const connected = async (tier = 'standard') => {
+  const cfg = await readConfig(tier);
   if (!cfg?.accountId)
     throw new AppError(409, 'agent_not_connected', 'Connect a demo trading account first.');
   return cfg;
@@ -47,11 +75,16 @@ const brokerError = (err) =>
         `The broker connection failed: ${err.message.slice(0, 160)}`,
       );
 
-export async function connectAgent(actor, { platform, server, login, password }, req) {
+export async function connectAgent(
+  actor,
+  { platform, server, login, password, tier = 'standard' },
+  req,
+) {
+  tierOf(tier);
   let accountId;
   try {
     accountId = await getAgentBroker().provision({
-      name: `AI agent demo ${login}`,
+      name: `AI agent (${tier}) demo ${login}`,
       platform,
       server,
       login,
@@ -60,19 +93,26 @@ export async function connectAgent(actor, { platform, server, login, password },
   } catch (err) {
     throw brokerError(err);
   }
-  await writeConfig({ accountId, platform, server, login, auto: false, autoSymbol: 'XAUUSD' });
-  await audit(req, { actor, action: 'agent.connected', meta: { server, login } });
-  return agentState();
+  await writeConfig(tier, {
+    accountId,
+    platform,
+    server,
+    login,
+    auto: false,
+    autoSymbol: 'XAUUSD',
+  });
+  await audit(req, { actor, action: 'agent.connected', meta: { server, login, tier } });
+  return agentState(tier);
 }
 
-export async function disconnectAgent(actor, req) {
-  const cfg = await connected();
+export async function disconnectAgent(actor, req, tier = 'standard') {
+  const cfg = await connected(tier);
   await getAgentBroker()
     .remove(cfg.accountId)
     .catch((err) => logger.warn({ err: err.message }, 'Could not remove the agent account'));
-  await writeConfig(null);
-  await audit(req, { actor, action: 'agent.disconnected' });
-  return agentState();
+  await writeConfig(tier, null);
+  await audit(req, { actor, action: 'agent.disconnected', meta: { tier } });
+  return agentState(tier);
 }
 
 /**
@@ -80,9 +120,10 @@ export async function disconnectAgent(actor, req) {
  * copy-trading master and a live strategy is created on it. Whatever the agent trades there, the
  * customers' accounts copy. Idempotent.
  */
-export async function publishAgentStrategy(actor, req) {
-  const cfg = await connected();
-  if (cfg.strategySlug) return agentState();
+export async function publishAgentStrategy(actor, req, tier = 'standard') {
+  const cfg = await connected(tier);
+  const tc = tierOf(tier);
+  if (cfg.strategySlug) return agentState(tier);
   const broker = getAgentBroker();
   let info;
   try {
@@ -97,7 +138,7 @@ export async function publishAgentStrategy(actor, req) {
   const master =
     (await MasterAccount.findOne({ metaApiAccountId: cfg.accountId })) ??
     (await MasterAccount.create({
-      label: 'ISI AI demo account',
+      label: `ISI AI ${tc.label} demo account`,
       platform: cfg.platform,
       server: cfg.server,
       broker: info.broker,
@@ -107,45 +148,56 @@ export async function publishAgentStrategy(actor, req) {
       balance: Math.round(info.balance * 100),
       equity: Math.round(info.equity * 100),
     }));
-  const slug = 'isi-ai-gold';
+  const micro = tier === 'micro';
   const strategy =
-    (await Strategy.findOne({ slug })) ??
+    (await Strategy.findOne({ slug: tc.slug })) ??
     (await createStrategy(
       actor,
       {
-        name: 'ISI AI Agent',
-        slug,
-        tagline: 'An AI that reads the market and the economic calendar before it trades.',
-        description:
-          'ISI AI studies short-term price action together with the day’s economic calendar, then buys, sells or waits. After every closed trade it writes down what it learned and reads those lessons before the next decision.',
-        whatItDoes:
-          'Trades gold and major currency pairs with a stop loss on every trade, stays out around high-impact news, and keeps each position small.',
+        name: tc.strategyName,
+        slug: tc.slug,
+        tagline: micro
+          ? 'The AI for small accounts: cheap pairs, the smallest trade size, strict limits.'
+          : 'An AI that reads the market and the economic calendar before it trades.',
+        description: micro
+          ? 'ISI AI Micro is built for small accounts. It scans the cheaper currency pairs, takes at most one or two of the clearest setups, always at the smallest trade size, and stops for the day after a small loss. It reads the economic calendar and its own lessons before each decision.'
+          : 'ISI AI studies short-term price action together with the day’s economic calendar across gold and the major pairs, then buys, sells or waits. It picks the best one or two setups your account can afford, moves its stop to break-even once a trade works, adds to winners only when protected, and closes a losing trade early when the reason for it no longer holds. After every closed trade it writes down what it learned.',
+        whatItDoes: micro
+          ? 'Trades a few low-cost pairs with a stop loss on every trade, at the smallest size, and stays out around high-impact news.'
+          : 'Scans gold and the major pairs, risks a small, capped share of the account per trade with a stop loss on each, and stays out around high-impact news.',
         badMonth:
           'Some months lose money. The AI can misread a move, and news can still jump the price past a stop. Never put in money you cannot afford to lose.',
-        riskLevel: 3,
-        markets: ['XAUUSD', 'EURUSD', 'GBPUSD'],
+        riskLevel: micro ? 2 : 3,
+        markets: tc.symbols,
         timeframe: 'M15',
         style: 'AI agent',
-        plans: [
-          { interval: 'monthly', priceUsdCents: 2900 },
-          { interval: 'quarterly', priceUsdCents: 7500 },
-        ],
-        minAccountBalanceUsdCents: 10_000,
+        plans: micro
+          ? [
+              { interval: 'monthly', priceUsdCents: 1900 },
+              { interval: 'quarterly', priceUsdCents: 4900 },
+            ]
+          : [
+              { interval: 'monthly', priceUsdCents: 2900 },
+              { interval: 'quarterly', priceUsdCents: 7500 },
+            ],
+        minAccountBalanceUsdCents: tc.minAccountBalanceUsdCents,
         masterAccountId: String(master._id),
       },
       req,
     ));
+  if (tc.tradeSizing)
+    await Strategy.updateOne({ _id: strategy._id }, { $set: { tradeSizing: tc.tradeSizing } });
   if (strategy.status !== 'live') await setStrategyStatus(actor, strategy._id, 'live', req);
-  await writeConfig({ ...cfg, strategySlug: slug, masterId: String(master._id) });
-  await audit(req, { actor, action: 'agent.published', meta: { slug } });
-  return agentState();
+  await writeConfig(tier, { ...cfg, strategySlug: tc.slug, masterId: String(master._id) });
+  await audit(req, { actor, action: 'agent.published', meta: { slug: tc.slug, tier } });
+  return agentState(tier);
 }
 
-export async function setAgentAuto(actor, { auto, symbol }, req) {
-  const cfg = await connected();
-  await writeConfig({ ...cfg, auto, autoSymbol: symbol ?? cfg.autoSymbol });
-  await audit(req, { actor, action: 'agent.auto', meta: { auto, symbol } });
-  return agentState();
+export async function setAgentAuto(actor, { auto, symbol, tier = 'standard' }, req) {
+  const cfg = await connected(tier);
+  await writeConfig(tier, { ...cfg, auto, autoSymbol: symbol ?? cfg.autoSymbol });
+  await audit(req, { actor, action: 'agent.auto', meta: { auto, symbol, tier } });
+  return agentState(tier);
 }
 
 const lessons = async (limit = 8) =>
@@ -181,32 +233,184 @@ function readMarket(bars) {
   };
 }
 
-/** One decision, and the demo order if the AI chose a side. */
-export async function runAgent(actor, { symbol, mustTrade = false }, req) {
-  const cfg = await connected();
-  if (!AGENT_SYMBOLS.includes(symbol))
-    throw new AppError(400, 'bad_symbol', `The agent trades ${AGENT_SYMBOLS.join(', ')}.`);
+const startOfDay = () => {
+  const d = new Date();
+  d.setUTCHours(0, 0, 0, 0);
+  return d;
+};
+
+const calendarFor = async (symbol) =>
+  (await eventsAround(symbol, new Date(), { beforeMs: 24 * 3_600_000, afterMs: 4 * 3_600_000 }))
+    .filter((e) => e.impact !== 'low')
+    .slice(0, 12)
+    .map((e) => ({
+      title: e.title,
+      currency: e.affects.join(','),
+      impact: e.impact,
+      minutesFromNow: Math.round((e.at - Date.now()) / 60_000),
+      forecast: e.forecast,
+      previous: e.previous,
+    }));
+
+/** Refuse anything but a demo, US-dollar account: the code enforces this, not the AI. */
+async function checkedInfo(broker, id) {
+  const info = await broker.info(id);
+  if (info.type !== DEMO)
+    throw new AppError(
+      409,
+      'demo_only',
+      'This is not a demo account. The agent only trades demo money.',
+    );
+  if (info.currency !== 'USD')
+    throw new AppError(409, 'usd_only', 'Use a demo account in US dollars.');
+  return info;
+}
+
+const haltIfKilled = async () => {
   if ((await getGlobalKill()).mode !== 'normal')
     throw new AppError(409, 'halted', 'Trading is halted by the kill switch.');
+};
+
+/** What the tier has open, what is at risk, and what it made or lost today (closed trades plus floating). */
+async function exposure(tier, positions) {
+  const open = await AgentTrade.find({ status: 'open', ...ofTier(tier) });
+  const floating = new Map(positions.map((p) => [String(p.id), p.profit ?? 0]));
+  const closedToday = await AgentTrade.find({
+    status: 'closed',
+    closedAt: { $gte: startOfDay() },
+    ...ofTier(tier),
+  }).select('profit');
+  const todayPnlUsd =
+    closedToday.reduce((n, t) => n + (t.profit ?? 0), 0) +
+    open.reduce((n, t) => n + (floating.get(t.positionId) ?? 0), 0);
+  return {
+    open,
+    openCount: open.length,
+    openRiskUsd: open.reduce((n, t) => n + openRiskOf(t), 0),
+    todayPnlUsd: round(todayPnlUsd, 2),
+  };
+}
+
+/**
+ * Open one trade if every limit allows it. Returns { trade } (open, or failed at the broker) or
+ * { skipped: reason }. The AI's risk suggestion is clamped; the size comes from the stop distance.
+ */
+async function placeTrade({
+  actor,
+  req,
+  cfg,
+  tier,
+  info,
+  symbol,
+  brokerSymbol,
+  market,
+  setup,
+  record,
+  exp,
+  addOnTo,
+}) {
+  const broker = getAgentBroker();
+  const spec = await broker.spec(cfg.accountId, brokerSymbol);
+  const quote = await broker.price(cfg.accountId, brokerSymbol);
+  const digits = spec.digits ?? 2;
+  const entry = setup.action === 'buy' ? quote.ask : quote.bid;
+  const stopDistance = market.atr14 * setup.stopAtr;
+  const sign = setup.action === 'buy' ? 1 : -1;
+  const stopLoss = round(entry - sign * stopDistance, digits);
+  const takeProfit = round(entry + sign * stopDistance * setup.rewardRatio, digits);
+  const wanted = addOnTo
+    ? clampRisk(tier, (addOnTo.riskPct ?? 0.5) / 2)
+    : clampRisk(tier, setup.riskPct);
+  const size = sizeTrade({
+    tier,
+    equity: info.equity,
+    riskPct: wanted,
+    stopDistance,
+    contractSize: spec.contractSize,
+    spec,
+  });
+  if (!size.ok) return { skipped: size.reason };
+  const caps = capsCheck({
+    tier,
+    equity: info.equity,
+    openCount: exp.openCount,
+    openRiskUsd: exp.openRiskUsd,
+    newRiskUsd: size.riskUsd,
+    todayPnlUsd: exp.todayPnlUsd,
+  });
+  if (!caps.ok) return { skipped: caps.reason };
+
+  const base = {
+    ...record,
+    tier,
+    symbol,
+    brokerSymbol,
+    side: setup.action,
+    riskUsd: size.riskUsd,
+    riskPct: size.riskPct,
+    initialRisk: stopDistance,
+    contractSize: spec.contractSize,
+    addedFrom: addOnTo ? String(addOnTo._id) : undefined,
+    added: addOnTo ? true : undefined, // an add-on is never added to again
+  };
+  let positionId;
+  try {
+    ({ positionId } = await broker.order(cfg.accountId, {
+      side: setup.action,
+      symbol: brokerSymbol,
+      lots: size.lots,
+      stopLoss,
+      takeProfit,
+    }));
+  } catch (err) {
+    return {
+      trade: await AgentTrade.create({
+        ...base,
+        status: 'failed',
+        note: err.message.slice(0, 200),
+      }),
+    };
+  }
+  const trade = await AgentTrade.create({
+    ...base,
+    status: 'open',
+    lots: size.lots,
+    openPrice: entry,
+    stopLoss,
+    takeProfit,
+    positionId,
+    openedAt: new Date(),
+  });
+  // Count it straight away so the next setup in the same scan sees it.
+  exp.openCount += 1;
+  exp.openRiskUsd += size.riskUsd;
+  await audit(req, {
+    actor,
+    action: 'agent.trade_opened',
+    target: { kind: 'agenttrade', id: trade._id },
+    meta: { symbol, side: setup.action, lots: size.lots, tier, riskUsd: size.riskUsd },
+  });
+  return { trade };
+}
+
+const waitRow = (tier, symbol, note, extra = {}) =>
+  AgentTrade.create({ tier, symbol, side: 'wait', status: 'waited', note, ...extra });
+
+/** One decision on one market, and the demo order if the AI chose a side. */
+export async function runAgent(actor, { symbol, mustTrade = false, tier = 'standard' }, req) {
+  const cfg = await connected(tier);
+  const tc = tierOf(tier);
+  if (!tc.symbols.includes(symbol))
+    throw new AppError(400, 'bad_symbol', `The ${tc.label} agent trades ${tc.symbols.join(', ')}.`);
+  await haltIfKilled();
   const broker = getAgentBroker();
   const id = cfg.accountId;
   try {
-    const info = await broker.info(id);
-    if (info.type !== DEMO)
-      throw new AppError(
-        409,
-        'demo_only',
-        'This is not a demo account. The agent only trades demo money.',
-      );
-    if (info.currency !== 'USD')
-      throw new AppError(409, 'usd_only', 'Use a demo account in US dollars.');
-
-    const wait = async (note, extra = {}) =>
-      AgentTrade.create({ symbol, side: 'wait', status: 'waited', note, ...extra });
-
-    const open = await AgentTrade.find({ status: 'open' });
-    if (open.length >= MAX_OPEN || open.some((t) => t.symbol === symbol))
-      return view(await wait(`Already holding a trade on ${symbol} (or ${MAX_OPEN} in total).`));
+    const info = await checkedInfo(broker, id);
+    const wait = (note, extra) => waitRow(tier, symbol, note, extra);
+    const exp = await exposure(tier, await broker.positions(id));
+    if (exp.open.some((t) => t.symbol === symbol))
+      return view(await wait(`Already holding a trade on ${symbol}.`));
     const news = await blackoutEvent(symbol, NEWS_PAUSE_MINUTES);
     if (news)
       return view(
@@ -221,34 +425,10 @@ export async function runAgent(actor, { symbol, mustTrade = false }, req) {
       return view(await wait('No fresh prices: the market looks closed.'));
 
     const market = readMarket(bars);
-    const events = (
-      await eventsAround(symbol, new Date(), {
-        beforeMs: 24 * 3_600_000,
-        afterMs: 4 * 3_600_000,
-      })
-    )
-      .filter((e) => e.impact !== 'low')
-      .slice(0, 12)
-      .map((e) => ({
-        title: e.title,
-        currency: e.affects.join(','),
-        impact: e.impact,
-        minutesFromNow: Math.round((e.at - Date.now()) / 60_000),
-        forecast: e.forecast,
-        previous: e.previous,
-      }));
+    const events = await calendarFor(symbol);
     const past = await lessons();
-    const d = await decideTrade({
-      user: actor,
-      symbol,
-      market,
-      events,
-      lessons: past,
-      mustTrade,
-    });
+    const d = await decideTrade({ user: actor, symbol, market, events, lessons: past, mustTrade });
     const record = {
-      symbol,
-      brokerSymbol,
       confidence: d.confidence,
       reasoning: d.reasoning,
       forced: mustTrade,
@@ -256,80 +436,296 @@ export async function runAgent(actor, { symbol, mustTrade = false }, req) {
       lessonsUsed: past.length,
       market: { ...market, closes: undefined },
     };
-    if (d.action === 'wait') return view(await wait('The agent chose to wait.', record));
-
-    const spec = await broker.spec(id, brokerSymbol);
-    const quote = await broker.price(id, brokerSymbol);
-    const digits = spec.digits ?? 2;
-    const entry = d.action === 'buy' ? quote.ask : quote.bid;
-    const risk = market.atr14 * d.stopAtr;
-    const sign = d.action === 'buy' ? 1 : -1;
-    const stopLoss = round(entry - sign * risk, digits);
-    const takeProfit = round(entry + sign * risk * d.rewardRatio, digits);
-    const step = spec.volumeStep || 0.01;
-    const min = spec.minVolume ?? step;
-    const byRisk = (info.equity * (RISK_PCT / 100)) / (risk * spec.contractSize);
-    const lots = round(Math.min(MAX_LOTS, Math.max(min, Math.floor(byRisk / step) * step)), 2);
-
-    let positionId;
-    try {
-      ({ positionId } = await broker.order(id, {
-        side: d.action,
-        symbol: brokerSymbol,
-        lots,
-        stopLoss,
-        takeProfit,
-      }));
-    } catch (err) {
-      return view(
-        await AgentTrade.create({
-          ...record,
-          side: d.action,
-          status: 'failed',
-          note: err.message.slice(0, 200),
-        }),
-      );
-    }
-    const trade = await AgentTrade.create({
-      ...record,
-      side: d.action,
-      status: 'open',
-      lots,
-      openPrice: entry,
-      stopLoss,
-      takeProfit,
-      positionId,
-      openedAt: new Date(),
-    });
-    await audit(req, {
+    if (d.action === 'wait')
+      return view(await wait('The agent chose to wait.', { ...record, brokerSymbol }));
+    const placed = await placeTrade({
       actor,
-      action: 'agent.trade_opened',
-      target: { kind: 'agenttrade', id: trade._id },
-      meta: { symbol, side: d.action, lots },
+      req,
+      cfg,
+      tier,
+      info,
+      symbol,
+      brokerSymbol,
+      market,
+      setup: d,
+      record,
+      exp,
     });
-    return view(trade);
+    if (placed.skipped) return view(await wait(placed.skipped, { ...record, brokerSymbol }));
+    return view(placed.trade);
   } catch (err) {
     if (err instanceof AiUnavailable) throw new AppError(503, 'ai_unavailable', err.message);
     throw brokerError(err);
   }
 }
 
-/** Ask the AI for today's plan across the agent's markets, using the economic calendar. */
-export async function planAgentDay(actor, req) {
-  const cfg = await connected();
+/** Read every market the tier trades, once. Markets with stale prices are left out. */
+async function readMarkets(cfg, tc) {
+  const broker = getAgentBroker();
+  const list = await broker.symbols(cfg.accountId);
+  const out = [];
+  for (const symbol of tc.symbols) {
+    const brokerSymbol = resolveSymbol(list, symbol);
+    if (!brokerSymbol) continue;
+    const bars = await broker.candles(cfg.accountId, brokerSymbol, 200);
+    if (bars.length < 60 || Date.now() - bars.at(-1).t > 45 * 60_000) continue;
+    out.push({ symbol, brokerSymbol, ...readMarket(bars) });
+  }
+  return out;
+}
+
+/**
+ * Scan the whole list, have the AI rank the setups, and take the best one or two the account can
+ * afford. Every limit is checked here, in code, for each one.
+ */
+export async function scanAgent(actor, { mustTrade = false, tier = 'standard' } = {}, req) {
+  const cfg = await connected(tier);
+  const tc = tierOf(tier);
+  await haltIfKilled();
   const broker = getAgentBroker();
   try {
-    const list = await broker.symbols(cfg.accountId);
-    const markets = [];
-    for (const symbol of AGENT_SYMBOLS) {
-      const brokerSymbol = resolveSymbol(list, symbol);
-      if (!brokerSymbol) continue;
-      const bars = await broker.candles(cfg.accountId, brokerSymbol, 200);
-      if (bars.length >= 60) {
-        const m = readMarket(bars);
-        markets.push({ symbol, ...m, closes: m.closes.slice(-20) });
+    const info = await checkedInfo(broker, cfg.accountId);
+    const exp = await exposure(tier, await broker.positions(cfg.accountId));
+    const gate = capsCheck({
+      tier,
+      equity: info.equity,
+      openCount: exp.openCount,
+      openRiskUsd: exp.openRiskUsd,
+      newRiskUsd: 0,
+      todayPnlUsd: exp.todayPnlUsd,
+    });
+    if (!gate.ok)
+      return {
+        summary: gate.reason,
+        trades: [view(await waitRow(tier, 'ALL', gate.reason))],
+        skipped: [],
+      };
+
+    const skipped = [];
+    const held = new Set(exp.open.map((t) => t.symbol));
+    const candidates = [];
+    for (const m of await readMarkets(cfg, tc)) {
+      if (held.has(m.symbol)) continue;
+      const news = await blackoutEvent(m.symbol, NEWS_PAUSE_MINUTES);
+      if (news) {
+        skipped.push(`${m.symbol}: waiting out "${news.title}"`);
+        continue;
+      }
+      // Can this account afford the cheapest sensible version of a trade here?
+      const spec = await broker.spec(cfg.accountId, m.brokerSymbol);
+      const probe = sizeTrade({
+        tier,
+        equity: info.equity,
+        riskPct: tc.riskPct.default,
+        stopDistance: m.atr14 * 1.5,
+        contractSize: spec.contractSize,
+        spec,
+      });
+      if (!probe.ok) {
+        skipped.push(`${m.symbol}: too big for this account`);
+        continue;
+      }
+      candidates.push(m);
+    }
+    if (!candidates.length) {
+      const note = `Nothing to trade: ${skipped.join('; ') || 'no fresh prices, the market looks closed'}.`;
+      return { summary: note, trades: [view(await waitRow(tier, 'ALL', note))], skipped };
+    }
+
+    const events = [];
+    const seen = new Set();
+    for (const m of candidates)
+      for (const e of await calendarFor(m.symbol))
+        if (!seen.has(e.title)) {
+          seen.add(e.title);
+          events.push(e);
+        }
+    const past = await lessons();
+    const ranked = await rankSetups({
+      user: actor,
+      tier,
+      markets: candidates.map(({ brokerSymbol: _b, closes, ...m }) => ({
+        ...m,
+        closes: closes.slice(-20),
+      })),
+      events,
+      lessons: past,
+      mustTrade,
+      balanceUsd: round(riskBase(tier, info.equity), 2),
+    });
+
+    const trades = [];
+    const bySymbol = new Map(candidates.map((m) => [m.symbol, m]));
+    const used = new Set();
+    for (const setup of ranked.setups) {
+      if (trades.filter((t) => t.status === 'open').length >= tc.maxNewPerScan) break;
+      const m = bySymbol.get(setup.symbol);
+      if (!m || used.has(setup.symbol)) continue;
+      used.add(setup.symbol);
+      const record = {
+        confidence: setup.confidence,
+        reasoning: setup.reasoning,
+        forced: mustTrade,
+        events: events.map((e) => e.title),
+        lessonsUsed: past.length,
+        market: { ...m, closes: undefined, brokerSymbol: undefined },
+      };
+      const placed = await placeTrade({
+        actor,
+        req,
+        cfg,
+        tier,
+        info,
+        symbol: setup.symbol,
+        brokerSymbol: m.brokerSymbol,
+        market: m,
+        setup,
+        record,
+        exp,
+      });
+      if (placed.trade) trades.push(view(placed.trade));
+      else skipped.push(`${setup.symbol}: ${placed.skipped}`);
+    }
+    if (!trades.length) {
+      const note = `The agent scanned ${candidates.length} markets and chose to wait. ${ranked.summary}`;
+      trades.push(
+        view(await waitRow(tier, 'ALL', note.slice(0, 600), { lessonsUsed: past.length })),
+      );
+    }
+    await audit(req, {
+      actor,
+      action: 'agent.scanned',
+      meta: {
+        tier,
+        markets: candidates.length,
+        opened: trades.filter((t) => t.status === 'open').length,
+      },
+    });
+    return { summary: ranked.summary, trades, skipped };
+  } catch (err) {
+    if (err instanceof AiUnavailable) throw new AppError(503, 'ai_unavailable', err.message);
+    throw brokerError(err);
+  }
+}
+
+/**
+ * Look after the trades that are open: move the stop to break-even and then lock profit as a trade
+ * works; ask the AI whether a clearly losing trade still has its reason; add once to a winner that
+ * is already protected. The AI can only hold or exit: stops are only ever moved in the trade's favour.
+ */
+export async function manageAgent(actor, { tier = 'standard' } = {}, req) {
+  const cfg = await connected(tier);
+  const tc = tierOf(tier);
+  await haltIfKilled();
+  const broker = getAgentBroker();
+  const result = { stopsMoved: 0, exited: 0, added: 0 };
+  try {
+    await syncAgentTrades(tier);
+    const positions = await broker.positions(cfg.accountId);
+    const byId = new Map(positions.map((p) => [String(p.id), p]));
+    const open = await AgentTrade.find({ status: 'open', ...ofTier(tier) });
+    const priceOf = (t) => byId.get(t.positionId)?.currentPrice;
+
+    for (const t of open) {
+      const price = priceOf(t);
+      if (price == null || !t.initialRisk) continue;
+      const spec = await broker.spec(cfg.accountId, t.brokerSymbol);
+      const stop = betterStop(t, price, spec.digits ?? 2);
+      if (stop == null) continue;
+      await broker.modifyStop(cfg.accountId, t.positionId, {
+        stopLoss: stop,
+        takeProfit: t.takeProfit,
+      });
+      t.stopLoss = stop;
+      t.beSet = true;
+      await t.save();
+      result.stopsMoved++;
+    }
+
+    const losing = open.filter(
+      (t) =>
+        priceOf(t) != null &&
+        worthReviewing(t, priceOf(t)) &&
+        !(t.reviewedAt && Date.now() - t.reviewedAt.getTime() < REVIEW_EVERY_MS),
+    );
+    if (losing.length) {
+      const verdicts = await manageTrades({
+        user: actor,
+        trades: losing.map((t) => ({
+          id: String(t._id),
+          symbol: t.symbol,
+          side: t.side,
+          r: round(rMultiple(t, priceOf(t)), 2),
+          minutesHeld: Math.round((Date.now() - t.openedAt) / 60_000),
+          reasoningAtEntry: t.reasoning,
+          marketAtEntry: t.market,
+        })),
+        lessons: await lessons(5),
+      });
+      for (const t of losing) {
+        const d = verdicts.decisions.find((x) => x.id === String(t._id));
+        await AgentTrade.updateOne({ _id: t._id }, { reviewedAt: new Date() });
+        if (d?.action !== 'exit') continue;
+        await broker.close(cfg.accountId, t.positionId);
+        await AgentTrade.updateOne({ _id: t._id }, { note: `Closed early: ${d.reason}` });
+        result.exited++;
+      }
+      if (result.exited) await syncAgentTrades(tier);
+    }
+
+    // Add to a winner: only when its stop is at break-even or better, and every limit still allows it.
+    const info = await checkedInfo(broker, cfg.accountId);
+    const fresh = await broker.positions(cfg.accountId);
+    const exp = await exposure(tier, fresh);
+    for (const t of exp.open) {
+      const price = fresh.find((p) => String(p.id) === t.positionId)?.currentPrice;
+      if (price == null || !canAddTo(t, price)) continue;
+      if (await blackoutEvent(t.symbol, NEWS_PAUSE_MINUTES)) continue;
+      if (exp.open.length >= tc.maxOpen) break;
+      const bars = await broker.candles(cfg.accountId, t.brokerSymbol, 200);
+      if (bars.length < 60) continue;
+      const placed = await placeTrade({
+        actor,
+        req,
+        cfg,
+        tier,
+        info,
+        symbol: t.symbol,
+        brokerSymbol: t.brokerSymbol,
+        market: readMarket(bars),
+        setup: { action: t.side, stopAtr: 1.5, rewardRatio: 2 },
+        record: {
+          reasoning: `Adding to a winner: the first trade is ${round(rMultiple(t, price), 1)}R up and its stop is at break-even or better.`,
+          confidence: t.confidence,
+          events: t.events,
+          lessonsUsed: t.lessonsUsed,
+        },
+        exp,
+        addOnTo: t,
+      });
+      if (placed.trade?.status === 'open') {
+        await AgentTrade.updateOne({ _id: t._id }, { added: true });
+        result.added++;
       }
     }
+    if (result.stopsMoved || result.exited || result.added)
+      await audit(req, { actor, action: 'agent.managed', meta: { tier, ...result } });
+    return result;
+  } catch (err) {
+    if (err instanceof AiUnavailable) throw new AppError(503, 'ai_unavailable', err.message);
+    throw brokerError(err);
+  }
+}
+
+/** Ask the AI for today's plan across the tier's markets, using the economic calendar. */
+export async function planAgentDay(actor, req, tier = 'standard') {
+  const cfg = await connected(tier);
+  const tc = tierOf(tier);
+  try {
+    const markets = (await readMarkets(cfg, tc)).map(({ brokerSymbol: _b, closes, ...m }) => ({
+      ...m,
+      closes: closes.slice(-20),
+    }));
     if (!markets.length)
       throw new AppError(409, 'no_prices', 'No fresh prices: the market looks closed.');
     const from = new Date();
@@ -337,7 +733,10 @@ export async function planAgentDay(actor, req) {
       await MarketEvent.find({
         at: { $gte: new Date(from - 2 * 3_600_000), $lte: new Date(+from + 24 * 3_600_000) },
         impact: { $in: ['high', 'medium'] },
-        $or: [{ affects: { $in: ['USD', 'EUR', 'GBP'] } }, { affects: { $size: 0 } }],
+        $or: [
+          { affects: { $in: ['USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'NZD', 'CHF'] } },
+          { affects: { $size: 0 } },
+        ],
       })
         .sort({ at: 1 })
         .limit(25)
@@ -351,8 +750,12 @@ export async function planAgentDay(actor, req) {
     }));
     const plan = await planDay({ user: actor, markets, events, lessons: await lessons(5) });
     const saved = { ...plan, at: new Date().toISOString(), eventsConsidered: events.length };
-    await Setting.updateOne({ key: 'aiAgentPlan' }, { value: saved }, { upsert: true });
-    await audit(req, { actor, action: 'agent.planned' });
+    await Setting.updateOne(
+      { key: tier === 'standard' ? 'aiAgentPlan' : `aiAgentPlan:${tier}` },
+      { value: saved },
+      { upsert: true },
+    );
+    await audit(req, { actor, action: 'agent.planned', meta: { tier } });
     return saved;
   } catch (err) {
     if (err instanceof AiUnavailable) throw new AppError(503, 'ai_unavailable', err.message);
@@ -361,10 +764,15 @@ export async function planAgentDay(actor, req) {
 }
 
 /** Record trades the broker has closed (stop, target or by hand) and have the AI learn from them. */
-export async function syncAgentTrades() {
-  const cfg = await readConfig();
+export async function syncAgentTrades(tier) {
+  if (!tier) {
+    let closed = 0;
+    for (const k of TIER_KEYS) closed += (await syncAgentTrades(k)).closed;
+    return { closed };
+  }
+  const cfg = await readConfig(tier);
   if (!cfg?.accountId) return { closed: 0 };
-  const open = await AgentTrade.find({ status: 'open' });
+  const open = await AgentTrade.find({ status: 'open', ...ofTier(tier) });
   let closed = 0;
   if (open.length) {
     const broker = getAgentBroker();
@@ -401,6 +809,12 @@ export async function syncAgentTrades() {
 }
 
 async function learnFrom(t) {
+  const closedBy =
+    t.note === 'Closed by the operator.'
+      ? 'operator'
+      : t.note?.startsWith('Closed early:')
+        ? 'the agent itself, early, because its reason for the trade no longer held'
+        : 'stop or target';
   const review = await reviewClosedTrade({
     trade: {
       symbol: t.symbol,
@@ -414,7 +828,7 @@ async function learnFrom(t) {
       reasoningAtEntry: t.reasoning,
       marketAtEntry: t.market,
       calendarAtEntry: t.events,
-      closedBy: t.note === 'Closed by the operator.' ? 'operator' : 'stop or target',
+      closedBy,
     },
     lessons: await lessons(5),
   });
@@ -423,13 +837,14 @@ async function learnFrom(t) {
 }
 
 export async function closeAgentTrade(actor, tradeId, req) {
-  const cfg = await connected();
   const t = await AgentTrade.findOne({ _id: tradeId, status: 'open' });
   if (!t) throw new AppError(404, 'not_found', 'That trade is not open.');
+  const tier = t.tier ?? 'standard';
+  const cfg = await connected(tier);
   try {
     await getAgentBroker().close(cfg.accountId, t.positionId);
     await AgentTrade.updateOne({ _id: t._id }, { note: 'Closed by the operator.' });
-    await syncAgentTrades();
+    await syncAgentTrades(tier);
   } catch (err) {
     throw brokerError(err);
   }
@@ -438,18 +853,30 @@ export async function closeAgentTrade(actor, tradeId, req) {
     action: 'agent.trade_closed',
     target: { kind: 'agenttrade', id: tradeId },
   });
-  return agentState();
+  return agentState(tier);
 }
 
+/** The timed job: for each tier that is switched on, look after open trades, then scan for new ones. */
 export async function autoRunAgent() {
-  const cfg = await readConfig();
-  if (!cfg?.accountId || !cfg.auto) return { skipped: true };
-  const t = await runAgent(null, { symbol: cfg.autoSymbol }, null);
-  return { status: t.status };
+  const out = {};
+  for (const tier of TIER_KEYS) {
+    const cfg = await readConfig(tier);
+    if (!cfg?.accountId || !cfg.auto) continue;
+    try {
+      const managed = await manageAgent(null, { tier }, null);
+      const scan = await scanAgent(null, { tier }, null);
+      out[tier] = { ...managed, status: scan.trades[0]?.status };
+    } catch (err) {
+      logger.warn({ tier, err: err.message }, 'The agent run failed');
+      out[tier] = { error: err.message };
+    }
+  }
+  return Object.keys(out).length ? out : { skipped: true };
 }
 
 const view = (t) => ({
   id: String(t._id),
+  tier: t.tier ?? 'standard',
   symbol: t.symbol,
   side: t.side,
   status: t.status,
@@ -465,15 +892,22 @@ const view = (t) => ({
   forced: t.forced,
   events: t.events,
   lessonsUsed: t.lessonsUsed,
+  riskUsd: t.riskUsd,
+  riskPct: t.riskPct,
+  beSet: t.beSet,
+  added: t.added,
+  addOn: Boolean(t.addedFrom),
   review: t.review?.lesson ? t.review : null,
   at: t.createdAt,
 });
 
 /** Everything the admin page shows. A broker that is slow or still connecting never hides history. */
-export async function agentState() {
-  const cfg = await readConfig();
+export async function agentState(tier = 'standard') {
+  const tc = tierOf(tier);
+  const cfg = await readConfig(tier);
   let account = null;
   let floating = {};
+  let limits = null;
   if (cfg?.accountId) {
     const broker = getAgentBroker();
     account = { login: cfg.login, server: cfg.server, connected: false };
@@ -481,7 +915,7 @@ export async function agentState() {
       const s = await broker.state(cfg.accountId);
       account.connected = s.connected;
       if (s.connected) {
-        await syncAgentTrades();
+        await syncAgentTrades(tier);
         const [info, positions] = await Promise.all([
           broker.info(cfg.accountId),
           broker.positions(cfg.accountId),
@@ -494,20 +928,48 @@ export async function agentState() {
           equity: info.equity,
         });
         floating = Object.fromEntries(positions.map((p) => [String(p.id), p.profit]));
+        const exp = await exposure(tier, positions);
+        const base = riskBase(tier, info.equity);
+        limits = {
+          perTradePct: tc.riskPct,
+          dailyLossUsd: round((base * tc.dailyLossPct) / 100, 2),
+          openRiskLimitUsd: round((base * tc.openRiskPct) / 100, 2),
+          maxOpen: tc.maxOpen,
+          todayPnlUsd: exp.todayPnlUsd,
+          openRiskUsd: round(exp.openRiskUsd, 2),
+          openCount: exp.openCount,
+          fixedLots: tc.fixedLots ?? null,
+        };
       }
     } catch (err) {
       account.error = err.message.slice(0, 160);
     }
   }
-  const rows = await AgentTrade.find().sort({ createdAt: -1 }).limit(25);
-  const closed = await AgentTrade.find({ status: 'closed' }).select('profit');
+  const rows = await AgentTrade.find(ofTier(tier)).sort({ createdAt: -1 }).limit(25);
+  const closed = await AgentTrade.find({ status: 'closed', ...ofTier(tier) }).select('profit');
+  const tiers = await Promise.all(
+    TIER_KEYS.map(async (k) => {
+      const c = await readConfig(k);
+      return {
+        tier: k,
+        label: AGENT_TIERS[k].label,
+        connected: Boolean(c?.accountId),
+        published: Boolean(c?.strategySlug),
+      };
+    }),
+  );
   return {
+    tier,
+    tiers,
     account,
+    limits,
     auto: Boolean(cfg?.auto),
     autoSymbol: cfg?.autoSymbol ?? 'XAUUSD',
     strategySlug: cfg?.strategySlug ?? null,
-    plan: (await Setting.findOne({ key: 'aiAgentPlan' }))?.value ?? null,
-    symbols: AGENT_SYMBOLS,
+    plan:
+      (await Setting.findOne({ key: tier === 'standard' ? 'aiAgentPlan' : `aiAgentPlan:${tier}` }))
+        ?.value ?? null,
+    symbols: tc.symbols,
     trades: rows.map((t) => ({ ...view(t), floating: floating[t.positionId] })),
     lessons: await lessons(10),
     record: {

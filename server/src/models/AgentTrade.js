@@ -10,7 +10,16 @@ const schema = new mongoose.Schema(
     brokerSymbol: String,
     side: { type: String, enum: ['buy', 'sell', 'wait'] },
     status: { type: String, enum: ['open', 'closed', 'waited', 'failed'], required: true },
+    tier: { type: String, default: 'standard' },
     lots: Number,
+    riskUsd: Number, // what the stop risked when the trade opened
+    riskPct: Number, // that, as a percentage of the account (or of the micro tier's reference)
+    initialRisk: Number, // the first stop distance, in price: the "R" that progress is measured in
+    contractSize: Number,
+    beSet: Boolean, // the stop has been moved to break-even or better
+    reviewedAt: Date, // when the AI last asked whether this losing trade should be closed early
+    added: Boolean, // this winner has already been added to once
+    addedFrom: String, // for an add-on: the trade it was added to
     openPrice: Number,
     stopLoss: Number,
     takeProfit: Number,

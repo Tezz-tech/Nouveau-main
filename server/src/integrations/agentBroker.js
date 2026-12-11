@@ -93,6 +93,10 @@ export function createLiveBroker({ token, region, sdk }) {
       const { conn } = await connection(id);
       checked(await conn.closePosition(positionId, {}));
     },
+    async modifyStop(id, positionId, { stopLoss, takeProfit }) {
+      const { conn } = await connection(id);
+      checked(await conn.modifyPosition(positionId, stopLoss, takeProfit));
+    },
     async deals(id, positionId) {
       const { conn } = await connection(id);
       const out = await conn.getDealsByPosition(positionId);
@@ -103,27 +107,46 @@ export function createLiveBroker({ token, region, sdk }) {
 
 /** A simulated broker (METAAPI_MODE=mock and tests): a demo account with a gently moving market. */
 export function createMockBroker({ type = 'ACCOUNT_TRADE_MODE_DEMO' } = {}) {
-  const base = { XAUUSD: 2650, EURUSD: 1.085, GBPUSD: 1.27 };
+  const base = {
+    XAUUSD: 2650,
+    EURUSD: 1.085,
+    GBPUSD: 1.27,
+    USDJPY: 150.2,
+    AUDUSD: 0.655,
+    USDCAD: 1.36,
+    NZDUSD: 0.6,
+    USDCHF: 0.88,
+  };
+  const prices = new Map(); // tests and simulations can move a price
+  let accounts = 0;
   const positions = new Map();
   const closed = new Map();
   let balance = 10_000;
   let n = 0;
-  const last = (s) => base[s.replace(/m$/, '')] ?? 100;
+  const last = (s) => prices.get(s.replace(/m$/, '')) ?? base[s.replace(/m$/, '')] ?? 100;
   return {
     kind: 'mock',
     positionsMap: positions,
-    provision: async () => 'mock-agent-account',
+    // One id per call, so two agent accounts (one per tier) never share a position list.
+    provision: async () =>
+      ++accounts === 1 ? 'mock-agent-account' : `mock-agent-account-${accounts}`,
+    setPrice: (symbol, price) => prices.set(symbol, price),
     state: async () => ({ state: 'DEPLOYED', connected: true }),
     reset: async () => {},
     remove: async () => {},
     info: async () => ({ type, currency: 'USD', balance, equity: balance, broker: 'Simulated' }),
-    positions: async () => [...positions.values()],
-    symbols: async () => ['XAUUSDm', 'EURUSDm', 'GBPUSDm'],
+    positions: async () =>
+      [...positions.values()].map((p) => {
+        const price = last(p.symbol);
+        const move = (p.side === 'buy' ? price - p.openPrice : p.openPrice - price) * p.volume;
+        return { ...p, currentPrice: price, profit: Math.round(move * 100) / 100 };
+      }),
+    symbols: async () => Object.keys(base).map((s) => `${s}m`),
     spec: async (_id, s) => ({
       contractSize: s.startsWith('XAU') ? 100 : 100_000,
       volumeStep: 0.01,
       minVolume: 0.01,
-      digits: s.startsWith('XAU') ? 2 : 5,
+      digits: s.startsWith('XAU') ? 2 : s.includes('JPY') ? 3 : 5,
     }),
     price: async (_id, s) => ({ bid: last(s), ask: last(s) * 1.00005 }),
     async candles(_id, s, limit) {
@@ -154,6 +177,10 @@ export function createMockBroker({ type = 'ACCOUNT_TRADE_MODE_DEMO' } = {}) {
         profit: 0,
       });
       return { positionId: id };
+    },
+    async modifyStop(_id, positionId, { stopLoss, takeProfit }) {
+      const p = positions.get(positionId);
+      if (p) Object.assign(p, { stopLoss, takeProfit: takeProfit ?? p.takeProfit });
     },
     async close(_id, positionId, profit = -4.2) {
       const p = positions.get(positionId);

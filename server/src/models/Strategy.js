@@ -43,6 +43,11 @@ const schema = new mongoose.Schema(
     plans: [planSchema],
     performanceFeePct: { type: Number, min: 0, max: 100, default: 25 },
     minAccountBalanceUsdCents: { type: Number, default: 0 },
+    /** How copies are sized. Unset = scaled by the customer's balance (the default). */
+    tradeSizing: {
+      mode: { type: String, enum: ['balance', 'fixedVolume'] },
+      volume: Number,
+    },
     recommendedMultiplier: {
       min: { type: Number, default: 0.1 },
       max: { type: Number, default: 2 },

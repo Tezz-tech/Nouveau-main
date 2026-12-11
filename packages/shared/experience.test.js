@@ -115,7 +115,7 @@ describe('risk presets', () => {
   it('maps the slider to real settings', () => {
     expect(presetRisk(strategy, 'careful')).toEqual({ multiplier: 0.5, maxDrawdownPct: 10 });
     expect(presetRisk(strategy, 'balanced')).toEqual({ multiplier: 1, maxDrawdownPct: 20 });
-    expect(presetRisk(strategy, 'bold')).toEqual({ multiplier: 2, maxDrawdownPct: 35 });
+    expect(presetRisk(strategy, 'bold')).toEqual({ multiplier: 2, maxDrawdownPct: 40 });
     expect(() => presetRisk(strategy, 'reckless')).toThrow(RangeError);
   });
   it('finds the nearest preset for any multiplier', () => {

@@ -57,19 +57,22 @@ export function mapSdkError(err) {
  * Our subscription settings -> a CopyFactory subscription object.
  * Approximation to note: CopyFactory risk limits are measured from `startTime`, not from a running
  * peak, so "max drawdown" here means "stop copying if equity falls this far below where it was
- * when the subscription started". New trades are halted; open positions are left alone.
+ * when the subscription started". When the limit is hit, copying stops AND open positions are closed.
  */
 export function toCopyFactorySubscription(strategyId, s = {}) {
   const sub = { strategyId, multiplier: s.multiplier ?? 1 };
   if (s.maxRiskPerTradePct) sub.maxTradeRisk = s.maxRiskPerTradePct / 100;
   if (s.symbolFilter?.length) sub.symbolFilter = { included: s.symbolFilter, excluded: [] };
+  // Small-account strategies copy the smallest trade whatever the customer's balance.
+  if (s.tradeSizing?.mode === 'fixedVolume')
+    sub.tradeSizeScaling = { mode: 'fixedVolume', tradeVolume: s.tradeSizing.volume };
   if (s.maxDrawdownPct) {
     sub.riskLimits = [
       {
         type: 'lifetime',
         applyTo: 'equity-difference',
         maxRelativeRisk: s.maxDrawdownPct / 100,
-        closePositions: false,
+        closePositions: true,
         startTime: s.startTime ?? new Date(),
       },
     ];

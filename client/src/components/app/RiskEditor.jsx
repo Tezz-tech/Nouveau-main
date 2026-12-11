@@ -99,7 +99,7 @@ export default function RiskEditor({ strategy, value, onChange, amountMinor, cur
           <input
             type="number"
             min="1"
-            max="95"
+            max="40"
             value={value.maxDrawdownPct ?? ''}
             onChange={(e) =>
               set('maxDrawdownPct', e.target.value === '' ? undefined : Number(e.target.value))

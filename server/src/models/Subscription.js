@@ -29,7 +29,7 @@ const schema = new mongoose.Schema(
 
     risk: {
       multiplier: { type: Number, default: 1, min: 0.01, max: 100 },
-      maxDrawdownPct: { type: Number, min: 1, max: 95 },
+      maxDrawdownPct: { type: Number, min: 1, max: 40 },
       maxRiskPerTradePct: { type: Number, min: 0.1, max: 50 },
       symbolFilter: [String], // empty = copy everything
     },

@@ -413,6 +413,10 @@ export function createMockMetaApi({ speed = 1, chaos = false, seed = 42, now = D
   api.forceStopout = (subscriberId, strategyId, description = 'Risk limit reached') => {
     const sub = subs.get(subscriberId)?.get(strategyId);
     if (sub) sub.stopped = true;
+    // Like the real service: hitting the account stop closes what is open on that account.
+    for (const t of trades.get(subscriberId) ?? []) {
+      if (t.strategyId === strategyId && !t.closeTime) closeTrade(t, subscriberId, 0);
+    }
     const list = stopouts.get(subscriberId) ?? [];
     list.push({
       strategyId,

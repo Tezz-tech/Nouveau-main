@@ -5,15 +5,15 @@ import Button from '../../components/ui/Button.jsx';
 import { PageHeader, Panel, Tag, field, when } from '../../components/admin/ui.jsx';
 
 const usd = (v) => (v == null ? '' : `${v < 0 ? '-' : ''}$${Math.abs(v).toFixed(2)}`);
-const KEY = ['admin', 'agent'];
+const KEY = (tier) => ['admin', 'agent', tier];
 
-function Connect({ onDone }) {
+function Connect({ onDone, tier }) {
   const connect = useMutation({
-    mutationFn: (body) => post('/admin/agent/connect', body),
+    mutationFn: (body) => post('/admin/agent/connect', { ...body, tier }),
     onSuccess: onDone,
   });
   return (
-    <Panel title="Connect a demo account">
+    <Panel title={`Connect a demo account (${tier === 'micro' ? 'Micro' : 'Standard'})`}>
       <p className="mb-3 text-sm text-ink-400">
         Create a free MT5 <strong className="text-ink-100">demo</strong> account in US dollars at
         your broker, then enter its details. The password is passed to the connection service once
@@ -97,6 +97,10 @@ function Trade({ t, onClose, closing }) {
       {t.openPrice && (
         <p className="mt-2 text-xs text-ink-400">
           Entry {t.openPrice} · stop {t.stopLoss} · target {t.takeProfit}
+          {t.riskUsd != null && ` · risking ${usd(t.riskUsd)} (${t.riskPct}%)`}
+          {t.beSet && ' · stop at break-even or better'}
+          {t.added && !t.addOn && ' · added to once'}
+          {t.addOn && ' · added to a winner'}
         </p>
       )}
       {t.reasoning && (
@@ -123,17 +127,26 @@ function Trade({ t, onClose, closing }) {
 
 export default function Agent() {
   const qc = useQueryClient();
+  const [tier, setTier] = useState('standard');
   const [symbol, setSymbol] = useState('XAUUSD');
   const [mustTrade, setMustTrade] = useState(false);
   const { data, error } = useQuery({
-    queryKey: KEY,
-    queryFn: () => get('/admin/agent'),
+    queryKey: KEY(tier),
+    queryFn: () => get(`/admin/agent?tier=${tier}`),
     refetchInterval: 15_000,
   });
-  const refresh = () => qc.invalidateQueries({ queryKey: KEY });
-  const store = (d) => qc.setQueryData(KEY, d);
+  const refresh = () => qc.invalidateQueries({ queryKey: ['admin', 'agent'] });
+  const store = (d) => qc.setQueryData(KEY(tier), d);
   const run = useMutation({
-    mutationFn: () => post('/admin/agent/run', { symbol, mustTrade }),
+    mutationFn: () => post('/admin/agent/run', { symbol, mustTrade, tier }),
+    onSettled: refresh,
+  });
+  const scan = useMutation({
+    mutationFn: () => post('/admin/agent/scan', { mustTrade, tier }),
+    onSettled: refresh,
+  });
+  const manage = useMutation({
+    mutationFn: () => post('/admin/agent/manage', { tier }),
     onSettled: refresh,
   });
   const close = useMutation({
@@ -141,19 +154,19 @@ export default function Agent() {
     onSuccess: store,
   });
   const auto = useMutation({
-    mutationFn: (on) => post('/admin/agent/auto', { auto: on, symbol }),
+    mutationFn: (on) => post('/admin/agent/auto', { auto: on, symbol, tier }),
     onSuccess: store,
   });
   const plan = useMutation({
-    mutationFn: () => post('/admin/agent/plan'),
+    mutationFn: () => post(`/admin/agent/plan?tier=${tier}`),
     onSuccess: refresh,
   });
   const publish = useMutation({
-    mutationFn: () => post('/admin/agent/publish'),
+    mutationFn: () => post(`/admin/agent/publish?tier=${tier}`),
     onSuccess: store,
   });
   const disconnect = useMutation({
-    mutationFn: () => post('/admin/agent/disconnect'),
+    mutationFn: () => post(`/admin/agent/disconnect?tier=${tier}`),
     onSuccess: store,
   });
 
@@ -166,7 +179,29 @@ export default function Agent() {
         title="AI agent"
         hint="ISI AI reads the market, the economic calendar and its own past lessons, then trades on a demo account only."
       />
-      {!a && <Connect onDone={store} />}
+      <div role="tablist" className="flex gap-2">
+        {data.tiers.map((x) => (
+          <button
+            key={x.tier}
+            type="button"
+            role="tab"
+            aria-selected={x.tier === tier}
+            onClick={() => {
+              setTier(x.tier);
+              setSymbol(x.tier === 'micro' ? 'AUDUSD' : 'XAUUSD');
+            }}
+            className={`rounded-md border px-3 py-1.5 text-sm ${
+              x.tier === tier
+                ? 'border-gold-500 text-gold-400'
+                : 'border-navy-700 text-ink-400 hover:text-ink-100'
+            }`}
+          >
+            {x.label} {x.tier === 'micro' ? '(small accounts)' : ''}
+            {x.published && <span className="ml-2 text-xs text-profit">offered</span>}
+          </button>
+        ))}
+      </div>
+      {!a && <Connect onDone={store} tier={tier} />}
       {a && (
         <Panel title="Demo account">
           <p className="flex flex-wrap items-center gap-2 text-sm text-ink-100">
@@ -201,7 +236,50 @@ export default function Agent() {
             <Button disabled={!a.connected} loading={run.isPending} onClick={() => run.mutate()}>
               Let the AI trade now
             </Button>
+            <Button
+              disabled={!a.connected}
+              loading={scan.isPending}
+              onClick={() => scan.mutate()}
+              variant="secondary"
+            >
+              Scan all markets
+            </Button>
+            <Button
+              disabled={!a.connected}
+              loading={manage.isPending}
+              onClick={() => manage.mutate()}
+              variant="secondary"
+            >
+              Look after open trades
+            </Button>
           </div>
+          {data.limits && (
+            <p className="mt-3 text-xs text-ink-400" data-testid="agent-limits">
+              Limits kept by the code, not the AI: {data.limits.perTradePct.min}–
+              {data.limits.perTradePct.max}% risked per trade
+              {data.limits.fixedLots ? ` at ${data.limits.fixedLots} lot` : ''}, at most{' '}
+              {data.limits.maxOpen} open, stops for the day after losing{' '}
+              {usd(data.limits.dailyLossUsd)}, at most {usd(data.limits.openRiskLimitUsd)} at risk
+              at once. Today {usd(data.limits.todayPnlUsd)} · at risk now{' '}
+              {usd(data.limits.openRiskUsd)}
+            </p>
+          )}
+          {scan.data && (
+            <p className="mt-2 text-sm text-ink-100">
+              {scan.data.scan.summary}
+              {scan.data.scan.skipped.length > 0 && (
+                <span className="block text-xs text-ink-400">
+                  Left out: {scan.data.scan.skipped.join(' · ')}
+                </span>
+              )}
+            </p>
+          )}
+          {manage.data && (
+            <p className="mt-2 text-xs text-ink-400">
+              Stops moved {manage.data.managed.stopsMoved} · closed early{' '}
+              {manage.data.managed.exited} · added to winners {manage.data.managed.added}
+            </p>
+          )}
           <label className="mt-3 flex items-center gap-2 text-sm text-ink-400">
             <input
               type="checkbox"
@@ -216,7 +294,7 @@ export default function Agent() {
               checked={data.auto}
               onChange={(e) => auto.mutate(e.target.checked)}
             />
-            Trade on its own every 15 minutes ({data.autoSymbol})
+            Scan, trade and look after open trades on its own every 15 minutes
           </label>
           {a.connected && (
             <div className="mt-4 rounded-md border border-gold-500/40 p-3 text-sm">
@@ -248,9 +326,9 @@ export default function Agent() {
               )}
             </div>
           )}
-          {(run.error || close.error || auto.error) && (
+          {(run.error || scan.error || manage.error || close.error || auto.error) && (
             <p role="alert" className="mt-2 text-sm text-loss">
-              {(run.error || close.error || auto.error).message}
+              {(run.error || scan.error || manage.error || close.error || auto.error).message}
             </p>
           )}
           <button
@@ -287,7 +365,7 @@ export default function Agent() {
           {data.plan && (
             <div className="mt-4 space-y-3 text-sm">
               <p className="text-ink-100">{data.plan.summary}</p>
-              <ul className="grid gap-3 sm:grid-cols-3">
+              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {data.plan.markets.map((m) => (
                   <li key={m.symbol} className="rounded-lg border border-navy-700 p-3">
                     <p className="flex items-center gap-2 text-ink-100">

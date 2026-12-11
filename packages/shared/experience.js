@@ -151,7 +151,7 @@ export function presetRisk(strategy, preset) {
   const m = strategy.recommendedMultiplier;
   const multiplier = { careful: m.min, balanced: m.default, bold: m.max }[preset];
   if (multiplier == null) throw new RangeError(`unknown preset ${preset}`);
-  return { multiplier, maxDrawdownPct: { careful: 10, balanced: 20, bold: 35 }[preset] };
+  return { multiplier, maxDrawdownPct: { careful: 10, balanced: 20, bold: 40 }[preset] };
 }
 
 /** Which preset a multiplier is closest to (for showing the slider in the right place). */

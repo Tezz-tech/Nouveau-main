@@ -20,7 +20,7 @@ export const reconnectSchema = z.object({ password: z.string().min(1).max(128) }
 export const riskSchema = z
   .object({
     multiplier: z.number().min(0.01).max(100),
-    maxDrawdownPct: z.number().min(1).max(95),
+    maxDrawdownPct: z.number().min(1).max(40), // the account stop: never more than 40%
     maxRiskPerTradePct: z.number().min(0.1).max(50),
     symbolFilter: z.array(z.string().trim().max(20)).max(20),
   })

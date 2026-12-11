@@ -8,6 +8,7 @@ import { AiCall } from '../models/BotEngine.js';
 import { Setting } from '../models/Setting.js';
 import { User } from '../models/User.js';
 import { getSettings } from './settings.js';
+import { ALL_AGENT_SYMBOLS } from './agentRisk.js';
 import { notify } from './notify.js';
 
 /**
@@ -128,10 +129,48 @@ export function createMockAi() {
               'Mock decision (no real analysis): it follows the direction of the averages.',
             stopAtr: 1.5,
             rewardRatio: 2,
+            riskPct: 0.5,
           },
           usage,
         };
       }
+      if (kind === 'rank') {
+        // Strongest trend first (distance between the averages, as a share of the price).
+        const scored = input.markets
+          .map((m) => ({ m, score: Math.abs(m.ema20 - m.ema50) / m.price }))
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 3);
+        return {
+          data: {
+            summary:
+              'Mock ranking (no real analysis): the markets with the widest gap between the averages.',
+            setups: scored.map(({ m }, i) => ({
+              symbol: m.symbol,
+              action: m.ema20 >= m.ema50 ? 'buy' : 'sell',
+              confidence: 60 - i * 5,
+              riskPct: input.tier === 'micro' ? 2 : 0.5,
+              stopAtr: 1.5,
+              rewardRatio: 2,
+              reasoning: 'Mock setup (no real analysis): it follows the direction of the averages.',
+            })),
+          },
+          usage,
+        };
+      }
+      if (kind === 'manage')
+        return {
+          data: {
+            decisions: input.trades.map((t) => ({
+              id: t.id,
+              action: t.r <= -0.8 ? 'exit' : 'hold',
+              reason:
+                t.r <= -0.8
+                  ? 'Mock review: the trade is close to its stop and has not turned.'
+                  : 'Mock review: the trade is within its normal range.',
+            })),
+          },
+          usage,
+        };
       if (kind === 'plan')
         return {
           data: {
@@ -519,6 +558,7 @@ export async function decideTrade({ user, symbol, market, events, lessons, mustT
       reasoning: z.string().trim().min(10).max(700),
       stopAtr: z.number().min(1).max(3),
       rewardRatio: z.number().min(1).max(3),
+      riskPct: z.number().min(0).max(10).default(0.5),
     })
     .strict();
   const system = `You are a careful intraday trading agent on a DEMO account, working from 15-minute prices. Decide using the price data, the economic calendar and the lessons you wrote after your own earlier trades. Apply those lessons and say in "reasoning" which one mattered. If the list of lessons is empty, do not claim to be applying one. stopAtr is the stop distance in multiples of ATR(14); rewardRatio is target distance divided by stop distance. ${mustTrade ? 'This is a practice trade requested by the operator: choose the side with the better case and be honest about the confidence.' : 'Waiting is a good decision when the case is weak.'} ${SAFETY}`;
@@ -541,7 +581,7 @@ const planSchema = z
       .array(
         z
           .object({
-            symbol: z.enum(['XAUUSD', 'EURUSD', 'GBPUSD']),
+            symbol: z.enum(ALL_AGENT_SYMBOLS),
             bias: z.enum(['buy', 'sell', 'neutral']),
             confidence: z.number().int().min(0).max(100),
             entryPlan: z.string().trim().min(10).max(300),
@@ -550,7 +590,7 @@ const planSchema = z
           .strict(),
       )
       .min(1)
-      .max(3),
+      .max(8),
     keyEvents: z.array(z.string().trim().max(160)).max(5).default([]),
   })
   .strict();
@@ -589,6 +629,80 @@ export async function reviewClosedTrade({ trade, lessons }) {
     prompt,
     schema: reviewSchema,
     input: { trade },
+  });
+}
+
+const rankSchema = z
+  .object({
+    summary: z.string().trim().min(10).max(500),
+    setups: z
+      .array(
+        z
+          .object({
+            symbol: z.enum(ALL_AGENT_SYMBOLS),
+            action: z.enum(['buy', 'sell']),
+            confidence: z.number().int().min(0).max(100),
+            riskPct: z.number().min(0).max(10),
+            stopAtr: z.number().min(1).max(3),
+            rewardRatio: z.number().min(1).max(3),
+            reasoning: z.string().trim().min(10).max(500),
+          })
+          .strict(),
+      )
+      .max(4),
+  })
+  .strict();
+
+/**
+ * Look at every market the account can afford and rank the best setups (possibly none). The AI
+ * suggests a risk per setup; the code clamps it and refuses anything the account cannot afford.
+ */
+export async function rankSetups({ user, tier, markets, events, lessons, mustTrade, balanceUsd }) {
+  const range = tier === 'micro' ? '1 to 3' : '0.25 to 1';
+  const system = `You scan a list of markets for a trading agent on a DEMO account and pick the best setups to trade now, best first, at most 4. Prefer clean setups the account can afford, and skip markets with no clear case or with news close by. Returning no setups is a good answer when nothing is clear${mustTrade ? ', but this is a practice run requested by the operator, so return at least one setup and be honest about its confidence' : ''}. For each setup give a side, a confidence, the risk you want to take as a percentage of the account (a stronger, cleaner setup deserves more, inside these limits: ${range}), stopAtr (stop distance in multiples of ATR(14)) and rewardRatio (target distance divided by stop distance). Use the lessons from your own past trades and say which one mattered. ${SAFETY}`;
+  const prompt = `<tier>${tier}</tier>\n<account_balance_usd>${balanceUsd}</account_balance_usd>\n<markets>${JSON.stringify(markets)}</markets>\n<calendar>${JSON.stringify(events)}</calendar>\n<lessons_from_my_past_trades>${JSON.stringify(lessons)}</lessons_from_my_past_trades>`;
+  return run({
+    kind: 'rank',
+    user,
+    summary: `Scan of ${markets.length} markets`,
+    system,
+    prompt,
+    schema: rankSchema,
+    input: { markets, tier, mustTrade },
+  });
+}
+
+const manageSchema = z
+  .object({
+    decisions: z
+      .array(
+        z
+          .object({
+            id: z.string().max(40),
+            action: z.enum(['hold', 'exit']),
+            reason: z.string().trim().min(10).max(300),
+          })
+          .strict(),
+      )
+      .max(6),
+  })
+  .strict();
+
+/**
+ * For each losing trade: does the reason it was opened still hold? The AI can only hold or exit.
+ * It can never move or widen a stop: those rules are in code.
+ */
+export async function manageTrades({ user, trades, lessons }) {
+  const system = `You review open demo trades that are losing. For each, decide whether the reason you entered still holds (hold) or has been broken (exit). Exit early only when the case has clearly changed, because the stop already limits the loss; do not exit just because it is red. You cannot move or widen a stop. "r" is the result as a multiple of what was risked (-1 is the stop). ${SAFETY}`;
+  const prompt = `<trades>${JSON.stringify(trades)}</trades>\n<lessons_from_my_past_trades>${JSON.stringify(lessons)}</lessons_from_my_past_trades>`;
+  return run({
+    kind: 'manage',
+    user,
+    summary: `Review of ${trades.length} losing trades`,
+    system,
+    prompt,
+    schema: manageSchema,
+    input: { trades },
   });
 }
 

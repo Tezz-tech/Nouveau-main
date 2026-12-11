@@ -75,7 +75,7 @@ describe('toCopyFactorySubscription', () => {
           type: 'lifetime',
           applyTo: 'equity-difference',
           maxRelativeRisk: 0.2,
-          closePositions: false,
+          closePositions: true,
           startTime: start,
         },
       ],

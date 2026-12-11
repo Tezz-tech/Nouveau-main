@@ -76,7 +76,8 @@ export function publicSubscription(s) {
 }
 
 /** Subscription risk settings in the form the MetaApi gateway wants. */
-const gatewaySettings = (sub) => ({
+const gatewaySettings = (sub, strategy) => ({
+  tradeSizing: strategy?.tradeSizing?.mode === 'fixedVolume' ? strategy.tradeSizing : undefined,
   multiplier: sub.risk.multiplier,
   maxDrawdownPct: sub.risk.maxDrawdownPct,
   maxRiskPerTradePct: sub.risk.maxRiskPerTradePct,
@@ -239,7 +240,7 @@ export async function activateSubscription(id, { actor, req } = {}) {
       subscriberAccountId: account.metaApiAccountId,
       strategyId: strategy.copyFactoryStrategyId,
       name: `nouveau-${account._id}`,
-      settings: gatewaySettings(sub),
+      settings: gatewaySettings(sub, strategy),
     });
   } catch (err) {
     throw new AppError(502, err.code ?? 'unknown', userFacing(err.code).message, {
@@ -368,7 +369,7 @@ export async function updateRisk(user, id, risk, req) {
         subscriberAccountId: account.metaApiAccountId,
         strategyId: strategy.copyFactoryStrategyId,
         name: `nouveau-${account._id}`,
-        settings: gatewaySettings(sub),
+        settings: gatewaySettings(sub, strategy),
       })
       .catch((err) => {
         throw new AppError(502, err.code ?? 'unknown', userFacing(err.code).message);
