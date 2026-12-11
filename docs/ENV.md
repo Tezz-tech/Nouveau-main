@@ -47,22 +47,22 @@ To rotate: add `2:<new key>`, deploy, re-encrypt old data, then retire key 1.
 
 ## MetaApi, jobs and the mock (Phase 3)
 
-| Variable                           | Default                                 | Notes                                              |
-| ---------------------------------- | --------------------------------------- | -------------------------------------------------- |
-| `METAAPI_MODE`                     | `mock`                                  | `live` requires `METAAPI_TOKEN`                    |
-| `METAAPI_TOKEN`                    |                                         | MetaApi API token (live mode only)                 |
-| `METAAPI_REGION`                   |                                         | For example `london`, `new-york`, `singapore`      |
-| `METAAPI_RELIABILITY`              | `regular`                               | `regular` or `high` (set per account at creation)  |
-| `METAAPI_COST_PER_ACCOUNT_USD`     | `0`                                     | Used only for the admin cost estimate              |
-| `LINK_TIMEOUT_SECONDS`             | `240`                                   | How long to wait for a new account to connect      |
-| `MAX_ACCOUNTS_PER_USER`            | `5`                                     |                                                    |
-| `ACCOUNT_DISCONNECT_GRACE_MINUTES` | `60`                                    | Disconnected this long: copying is paused          |
-| `IDLE_UNDEPLOY_DAYS`               | `7`                                     | Undeploy accounts with no active copying this long |
-| `QUEUE_MODE`                       | inline (dev, test); bullmq (production) | `bullmq` needs Redis                               |
-| `SCHEDULER_ENABLED`                | true, except in tests                   | Recurring jobs and the mock simulation             |
-| `MOCK_SPEED`                       | `1`                                     | Mock delay multiplier; `0` is instant (tests)      |
-| `MOCK_TICK_MS`                     | `15000`                                 | Mock trade simulation step                         |
-| `MOCK_CHAOS`                       | `false`                                 | Random disconnections in the mock                  |
+| Variable                           | Default                                 | Notes                                                                                  |
+| ---------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------- |
+| `METAAPI_MODE`                     | `mock`                                  | `live` requires `METAAPI_TOKEN`                                                        |
+| `METAAPI_TOKEN`                    |                                         | MetaApi API token (live mode only)                                                     |
+| `METAAPI_REGION`                   |                                         | For example `london`, `new-york`, `singapore`                                          |
+| `METAAPI_RELIABILITY`              | `regular`                               | `regular` or `high` (set per account at creation)                                      |
+| `METAAPI_COST_PER_ACCOUNT_USD`     | `0`                                     | Used only for the admin cost estimate                                                  |
+| `LINK_TIMEOUT_SECONDS`             | `600`                                   | How long to wait for a new account to connect (a new Exness demo took about 5 minutes) |
+| `MAX_ACCOUNTS_PER_USER`            | `5`                                     |                                                                                        |
+| `ACCOUNT_DISCONNECT_GRACE_MINUTES` | `60`                                    | Disconnected this long: copying is paused                                              |
+| `IDLE_UNDEPLOY_DAYS`               | `7`                                     | Undeploy accounts with no active copying this long                                     |
+| `QUEUE_MODE`                       | inline (dev, test); bullmq (production) | `bullmq` needs Redis                                                                   |
+| `SCHEDULER_ENABLED`                | true, except in tests                   | Recurring jobs and the mock simulation                                                 |
+| `MOCK_SPEED`                       | `1`                                     | Mock delay multiplier; `0` is instant (tests)                                          |
+| `MOCK_TICK_MS`                     | `15000`                                 | Mock trade simulation step                                                             |
+| `MOCK_CHAOS`                       | `false`                                 | Random disconnections in the mock                                                      |
 
 ## Payments (Phase 4)
 

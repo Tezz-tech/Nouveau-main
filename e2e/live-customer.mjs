@@ -13,12 +13,13 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(root, 'demo-recording', 'live');
+const OUT = path.join(root, 'demo-recording', process.env.CUSTOMER_TAG ?? 'live');
 fs.mkdirSync(OUT, { recursive: true });
 const { SITE, BROKER_SERVER, BROKER_LOGIN, BROKER_PASSWORD } = process.env;
 if (!SITE || !BROKER_SERVER || !BROKER_LOGIN || !BROKER_PASSWORD)
   throw new Error('Set SITE, BROKER_SERVER, BROKER_LOGIN and BROKER_PASSWORD');
 
+const NAME = process.env.CUSTOMER_NAME ?? 'Ada Obi';
 const email = process.env.CUSTOMER_EMAIL ?? `customer-${Date.now()}@example.com`;
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -31,12 +32,12 @@ const shot = (name) =>
 try {
   await page.goto(`${SITE}/signup`);
   await page.getByText('I want Nouveau to trade for me', { exact: false }).first().click();
-  await page.getByLabel('Full name').fill('Ada Obi');
+  await page.getByLabel('Full name').fill(NAME);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('Demo-password-12');
   await shot('signup');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await page.getByRole('heading', { name: /Welcome, Ada/ }).waitFor();
+  await page.getByRole('heading', { name: new RegExp(`Welcome, ${NAME.split(' ')[0]}`) }).waitFor();
   await shot('welcome');
   await page.getByRole('button', { name: "Let's start" }).click();
   await page.getByRole('radio', { name: /Grow steadily/ }).click();
@@ -68,7 +69,7 @@ try {
     await page.getByLabel('Trading password').fill(BROKER_PASSWORD);
     await shot('link-form');
     await page.getByRole('button', { name: 'Connect account' }).click();
-    await page.getByText('Your account is connected.').waitFor({ timeout: 540_000 });
+    await page.getByText('Your account is connected.').waitFor({ timeout: 960_000 });
     await shot('linked');
     await page.getByRole('button', { name: 'Continue' }).click();
   }
