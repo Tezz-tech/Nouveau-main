@@ -6,6 +6,8 @@ const userSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     emailVerified: { type: Boolean, default: false },
+    /** A demo/sample customer made for presentations. Shown with a "Sample" tag in the admin. */
+    isSample: { type: Boolean, default: false },
     phone: String,
     country: { type: String, required: true },
     passwordHash: { type: String, required: true, select: false },

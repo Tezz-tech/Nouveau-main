@@ -130,7 +130,7 @@ export async function listUsers(q) {
       .skip((q.page - 1) * q.limit)
       .limit(q.limit)
       .select(
-        'name email country role userType experienceMode status kycStatus emailVerified createdAt lastLoginAt',
+        'name email country role userType experienceMode status kycStatus emailVerified isSample createdAt lastLoginAt',
       ),
     User.countDocuments(filter),
   ]);
@@ -148,6 +148,7 @@ const publicUserRow = (u) => ({
   status: u.status,
   kycStatus: u.kycStatus,
   emailVerified: u.emailVerified,
+  isSample: Boolean(u.isSample),
   createdAt: u.createdAt,
   lastLoginAt: u.lastLoginAt,
 });

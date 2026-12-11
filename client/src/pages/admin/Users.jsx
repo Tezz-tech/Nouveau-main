@@ -90,7 +90,7 @@ export function Users() {
             label: 'Name',
             render: (u) => (
               <span>
-                {u.name}
+                {u.name} {u.isSample && <Tag>Sample</Tag>}
                 <span className="block text-xs text-ink-400">{u.email}</span>
               </span>
             ),
@@ -249,7 +249,10 @@ export function UserDetail() {
       <Link to="/admin/users" className="text-sm text-ink-400 hover:text-ink-100">
         ← Users
       </Link>
-      <PageHeader title={u.name} hint={`${u.email} · ${u.country} · joined ${when(u.createdAt)}`}>
+      <PageHeader
+        title={u.isSample ? `${u.name} (sample account)` : u.name}
+        hint={`${u.email} · ${u.country} · joined ${when(u.createdAt)}`}
+      >
         {u.role === 'user' && u.status === 'active' && (
           <>
             <Button
