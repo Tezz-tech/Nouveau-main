@@ -79,7 +79,7 @@ function Card({ sub, strategy, account }) {
             {account ? `Account #${account.login} · ` : ''}
             {sub.plan === 'monthly' ? 'Monthly' : 'Quarterly'}
             {sub.currentPeriodEnd && !ended
-              ? ` · ${sub.autoRenew ? 'renews' : 'ends'} ${day(sub.currentPeriodEnd)}`
+              ? ` · ${sub.autoRenew ? 'renews' : 'ends'} ${day(sub.currentPeriodEnd)} (${Math.max(0, Math.ceil((new Date(sub.currentPeriodEnd) - Date.now()) / 86_400_000))} days left)`
               : ''}
           </p>
         </div>

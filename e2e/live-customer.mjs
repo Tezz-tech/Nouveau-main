@@ -24,7 +24,7 @@ const email = process.env.CUSTOMER_EMAIL ?? `customer-${Date.now()}@example.com`
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
 const page = await context.newPage();
-page.setDefaultTimeout(60_000);
+page.setDefaultTimeout(150_000);
 let n = 0;
 const shot = (name) =>
   page.screenshot({ path: path.join(OUT, `${String(++n).padStart(2, '0')}-${name}.png`) });
@@ -77,9 +77,52 @@ try {
   await shot('plan');
   await page.getByRole('button', { name: 'Continue to payment' }).click();
   await page.getByRole('button', { name: /Continue to secure card payment/ }).click();
-  await page.getByText(/Mock paystack checkout/i).waitFor();
-  await shot('checkout');
-  await page.getByRole('button', { name: 'Pay successfully', exact: true }).click();
+  const where = await Promise.race([
+    page
+      .getByText(/Mock paystack checkout/i)
+      .waitFor()
+      .then(() => 'mock'),
+    page.waitForURL(/paystack\./, { timeout: 90_000 }).then(() => 'paystack'),
+  ]);
+  if (where === 'mock') {
+    await shot('checkout');
+    await page.getByRole('button', { name: 'Pay successfully', exact: true }).click();
+  } else {
+    // Paystack's own page, TEST mode. The test card is Paystack's published one; no real money.
+    await page.waitForLoadState('networkidle').catch(() => {});
+    await shot('paystack-1');
+    await page
+      .getByText(/^\s*card\s*$/i)
+      .first()
+      .click({ timeout: 8000 })
+      .catch(() => {});
+    await page.getByPlaceholder(/0000 0000 0000 0000/).fill('4084084084084081');
+    await page.getByPlaceholder(/MM ?\/ ?YY/i).fill('1230');
+    await page.getByPlaceholder(/123/).fill('408');
+    await shot('paystack-2');
+    await page.getByRole('button', { name: /^pay/i }).click();
+    await page
+      .getByPlaceholder(/0000|PIN/i)
+      .fill('0000', { timeout: 30_000 })
+      .catch(() => {});
+    await shot('paystack-3');
+    await page
+      .getByRole('button', { name: /pay|continue|authori[sz]e/i })
+      .last()
+      .click({ timeout: 8000 })
+      .catch(() => {});
+    await page
+      .getByPlaceholder(/OTP|token|123456/i)
+      .fill('123456', { timeout: 30_000 })
+      .catch(() => {});
+    await shot('paystack-4');
+    await page
+      .getByRole('button', { name: /pay|continue|authori[sz]e/i })
+      .last()
+      .click({ timeout: 8000 })
+      .catch(() => {});
+    await page.waitForURL((u) => u.href.startsWith(SITE), { timeout: 120_000 });
+  }
   await page.getByRole('heading', { name: /You're all set/ }).waitFor();
   await shot('paid');
   if (process.env.SKIP_LINK) {

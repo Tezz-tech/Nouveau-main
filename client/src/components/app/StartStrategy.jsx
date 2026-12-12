@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { presetRisk } from '@nouveau/shared/experience';
+import { PLAN_DAYS } from '@nouveau/shared/payments';
 import { get, post } from '../../lib/api.js';
 import { useExperienceMode, useMe } from '../../lib/me.js';
 import { formatMoney } from '../../lib/format.js';
@@ -152,6 +153,15 @@ export default function StartStrategy({ strategy, defaultPreset = 'balanced' }) 
             Now: {formatMoney(selected.priceUsdCents, 'USD')}
             {naira ? ` (about ${formatMoney(naira, 'NGN', { decimals: 0 })} by card)` : ''} for{' '}
             {plan === 'monthly' ? 'one month' : 'three months'}.
+          </li>
+          <li>
+            Works for: {PLAN_DAYS[plan]} days, from the day you pay until{' '}
+            {new Date(Date.now() + PLAN_DAYS[plan] * 86_400_000).toLocaleDateString('en-GB', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+            })}
+            . It then renews on its own unless you turn renewal off, and you can stop at any time.
           </li>
           <li>
             Later: a <Term id="performance_fee" /> of {strategy.performanceFeePct}% of the profit

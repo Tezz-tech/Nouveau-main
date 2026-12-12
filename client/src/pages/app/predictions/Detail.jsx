@@ -73,8 +73,8 @@ export default function Detail() {
 
       {p.locked ? (
         <p className="rounded-xl border border-dashed border-navy-700 p-6 text-sm text-ink-400">
-          The levels and reasoning are hidden until this call is settled. With live access you see
-          them as it happens.
+          This is a stronger call (above 50% confidence), which is for paying members. The levels
+          and reasoning are hidden until it is settled. With live access you see them as it happens.
         </p>
       ) : (
         <>

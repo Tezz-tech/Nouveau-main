@@ -125,8 +125,8 @@ export function PredictionCard({ p }) {
         </div>
         {p.locked ? (
           <p className="mt-4 rounded-md border border-dashed border-navy-700 p-3 text-sm text-ink-400">
-            Levels are hidden until this call is settled. Get live access to see them as they
-            happen.
+            This is a stronger call (above 50% confidence), which is for paying members. The levels
+            are hidden until it is settled. Get live access to see them as they happen.
           </p>
         ) : (
           <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">

@@ -144,8 +144,8 @@ describe('predictions (Pro)', () => {
       },
       [K('billing')]: { payCurrencies: ['usdttrc20'] },
     });
-    expect(html).toContain('delayed preview');
-    expect(html).toContain('Levels are hidden');
+    expect(html).toContain('50% confidence or below are free');
+    expect(html).toContain('levels are hidden');
     expect(html).toContain('Pay by card');
     expect(html).not.toContain('1990');
   });

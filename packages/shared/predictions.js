@@ -21,6 +21,9 @@
  */
 import { z } from 'zod';
 
+/** Calls at or below this confidence are free for everyone; stronger calls are for paying users. */
+export const FREE_MAX_CONFIDENCE = 50;
+
 export const DIRECTIONS = Object.freeze(['buy', 'sell']);
 export const PREDICTION_STATUSES = Object.freeze([
   'pending',

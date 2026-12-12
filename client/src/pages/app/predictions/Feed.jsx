@@ -172,8 +172,9 @@ function FeedBody({ status }) {
       {preview && (
         <div role="status" className="space-y-3">
           <p className="rounded-lg border border-navy-700 p-4 text-sm text-ink-400">
-            You are seeing a delayed preview: calls appear {status.plan.previewDelayMinutes} minutes
-            after they are published, and their levels stay hidden until they settle.
+            Calls at 50% confidence or below are free and appear live. Stronger calls (above 50%)
+            are for paying members: free members see them {status.plan.previewDelayMinutes} minutes
+            after they are published, with the levels hidden until they settle.
           </p>
           {billing && <PlanPanel plan={status.plan} coins={billing.payCurrencies} />}
         </div>
@@ -240,7 +241,7 @@ function FeedBody({ status }) {
       {data && !data.items.length && (
         <p className="rounded-lg border border-dashed border-navy-700 p-6 text-sm text-ink-400">
           {preview
-            ? 'Nothing is old enough to preview yet.'
+            ? 'No free calls right now. Stronger calls appear here after a short delay, locked.'
             : 'No predictions match. New ones appear here the moment they are published.'}
         </p>
       )}

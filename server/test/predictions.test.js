@@ -235,6 +235,39 @@ describe('who can see predictions', () => {
     expect(open).toMatchObject({ locked: false, stopLoss: 1990 });
   });
 
+  it('calls at 50% confidence or below are free and live; stronger ones are for paying members', async () => {
+    const { bot } = await world();
+    const s = await proUser();
+    const weak = (await bot.post('/predictions', goldBuy({ confidence: 50 }))).body.id;
+    const strong = (
+      await bot.post(
+        '/predictions',
+        goldBuy({
+          symbol: 'EURUSD',
+          entryZone: { from: 1.085, to: 1.0855 },
+          stopLoss: 1.08,
+          takeProfits: [1.09, 1.095, 1.1],
+          confidence: 51,
+        }),
+      )
+    ).body.id;
+    const list = await get(s, '');
+    expect(list.body.access).toBe('preview');
+    // The free call is there at once, in full. The stronger one is not shown yet (preview delay).
+    expect(list.body.items.map((i) => i.id)).toEqual([weak]);
+    expect(list.body.items[0]).toMatchObject({ free: true, locked: false, stopLoss: 1990 });
+    expect((await get(s, `/${weak}`)).body.prediction.takeProfits).toEqual([2012, 2023, 2034]);
+    expect((await get(s, `/${strong}`)).status).toBe(404);
+    // After the delay the stronger call shows, locked.
+    await Prediction.collection.updateOne(
+      { _id: (await Prediction.findById(strong))._id },
+      { $set: { publishedAt: new Date(Date.now() - 2 * 3_600_000) } },
+    );
+    const later = (await get(s, '')).body.items.find((i) => i.id === strong);
+    expect(later).toMatchObject({ free: false, locked: true, confidence: 51 });
+    expect(later).not.toHaveProperty('stopLoss');
+  });
+
   it('a plan bought through a subscription setting unlocks it too', async () => {
     const { bot, strategy } = await world();
     const admin = await adminSession();

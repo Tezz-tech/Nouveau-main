@@ -1,4 +1,5 @@
 import {
+  FREE_MAX_CONFIDENCE,
   advancePrediction,
   checkPrediction,
   predictionInputSchema,
@@ -31,8 +32,11 @@ const MAX_PER_BOT_PER_HOUR = 60;
  * What a prediction looks like to a viewer. `full` sees everything as it happens. `preview` sees a
  * prediction only after the preview delay, and its levels and reasoning stay hidden until the
  * prediction has resolved. The public sees resolved predictions only.
+ * A call at or below FREE_MAX_CONFIDENCE is free: a `preview` viewer gets it live and in full.
  */
-export function viewOf(p, access, { now = new Date(), delayMinutes = 60 } = {}) {
+export function viewOf(p, requested, { now = new Date(), delayMinutes = 60 } = {}) {
+  const free = p.confidence <= FREE_MAX_CONFIDENCE;
+  const access = requested === 'preview' && free ? 'full' : requested;
   if (access === 'public' && !p.resolved) return null;
   if (access === 'preview' && now.getTime() < p.publishedAt.getTime() + delayMinutes * MIN)
     return null;
@@ -45,6 +49,7 @@ export function viewOf(p, access, { now = new Date(), delayMinutes = 60 } = {}) 
     timeframe: p.timeframe,
     direction: p.direction,
     confidence: p.confidence,
+    free,
     publishedAt: p.publishedAt,
     validUntil: p.validUntil,
     status: p.status,
@@ -308,10 +313,19 @@ export async function listForUser(ctx, q = {}) {
   if (q.open === 'true') filter.resolved = false;
   if (q.before) filter.publishedAt = { $lt: new Date(q.before) };
   if (access === 'preview')
-    filter.publishedAt = {
-      ...filter.publishedAt,
-      $lte: new Date(now.getTime() - settings.predictionsPreviewDelayMinutes * MIN),
-    };
+    // Free calls (confidence at or below the line) are live; stronger ones appear after the delay.
+    filter.$and = [
+      {
+        $or: [
+          { confidence: { $lte: FREE_MAX_CONFIDENCE } },
+          {
+            publishedAt: {
+              $lte: new Date(now.getTime() - settings.predictionsPreviewDelayMinutes * MIN),
+            },
+          },
+        ],
+      },
+    ];
   const rows = await Prediction.find(filter)
     .sort({ publishedAt: -1 })
     .limit(bounded(q.limit) + 1)
