@@ -32,7 +32,7 @@ export function HowItWorks() {
     <Page
       eyebrow="How it works"
       title="Copy a strategy, keep your money."
-      intro="Nouveau connects your own broker account to a strategy run by an AI trading bot. The strategy’s trades are copied to you automatically."
+      intro="Nouveau Capital connects your own broker account to a strategy run by an AI trading bot. The strategy’s trades are copied to you automatically."
     >
       <section>
         <ol className="grid gap-6 md:grid-cols-3">
@@ -201,7 +201,7 @@ export function About() {
     <Page
       eyebrow="About"
       title="Built so you can see what you are signing up for."
-      intro="Nouveau exists to make strategy copy trading understandable and honest for people in Nigeria and across Africa."
+      intro="Nouveau Capital exists to make strategy copy trading understandable and honest for people in Nigeria and across Africa."
     >
       <section>
         <H2>What we do</H2>

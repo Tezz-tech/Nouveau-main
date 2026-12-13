@@ -93,7 +93,7 @@ function Shell() {
       )}
       <header className="flex items-center justify-between gap-4 border-b border-navy-700 pb-3">
         <Link to="/app" className="font-display text-xl text-ink-100">
-          Nouveau
+          Nouveau <span className="text-gold-400">Capital</span>
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-1 sm:flex">
           {items.map(([to, label, end]) => (

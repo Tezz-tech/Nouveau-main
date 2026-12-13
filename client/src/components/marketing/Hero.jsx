@@ -24,7 +24,7 @@ export default function Hero() {
           className="nv-wipe h-14 w-14 object-contain"
         />
         <p className="mt-8 text-sm uppercase tracking-widest text-gold-500">
-          AI strategy copy trading
+          Nouveau Capital · AI strategy copy trading
         </p>
         <h1 className="mt-4 text-4xl leading-[1.1] text-ink-100 sm:text-5xl lg:text-6xl">
           Strategies run by AI, copied to your own broker account.

@@ -5,10 +5,10 @@
 export const GUIDES = [
   {
     id: 'platform',
-    title: 'What Nouveau is',
+    title: 'What Nouveau Capital is',
     minutes: 2,
     body: [
-      'Nouveau lets you follow trading strategies without trading yourself. You link your own broker account, pick a strategy, and the strategy’s trades are copied onto your account automatically.',
+      'Nouveau Capital (we call it Nouveau for short) lets you follow trading strategies without trading yourself. You link your own broker account, pick a strategy, and the strategy’s trades are copied onto your account automatically.',
       'Your money stays at your broker the whole time. Nouveau cannot withdraw it, and you can pause or stop whenever you like.',
       'Some strategies are run by an AI that reads the market and the economic calendar before it trades. Every strategy page shows its history, its worst stretch and what it costs, so you can decide for yourself.',
     ],

@@ -48,9 +48,11 @@ function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-navy-700/70 bg-navy-950/85 md:backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-8">
-        <Link to="/" className="flex items-center gap-3" aria-label="Nouveau home">
+        <Link to="/" className="flex items-center gap-3" aria-label="Nouveau Capital home">
           <img src={logo} alt="" width="32" height="32" className="h-8 w-8 object-contain" />
-          <span className="font-display text-xl text-ink-100">Nouveau</span>
+          <span className="font-display text-xl text-ink-100">
+            Nouveau <span className="text-gold-400">Capital</span>
+          </span>
         </Link>
 
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
@@ -150,7 +152,9 @@ function Footer() {
           <div>
             <div className="flex items-center gap-3">
               <img src={logo} alt="" width="28" height="28" className="h-7 w-7 object-contain" />
-              <span className="font-display text-xl text-ink-100">Nouveau</span>
+              <span className="font-display text-xl text-ink-100">
+                Nouveau <span className="text-gold-400">Capital</span>
+              </span>
             </div>
             <p className="mt-4 max-w-xs text-sm text-ink-400">
               AI strategy copy trading. Your money stays in your own broker account, and you can
@@ -177,7 +181,7 @@ function Footer() {
           <RiskWarning />
           {regulatorText && <p className="text-xs text-ink-400">{regulatorText}</p>}
           <p className="text-xs text-ink-400">
-            © {new Date().getFullYear()} Nouveau. All rights reserved.
+            © {new Date().getFullYear()} Nouveau Capital. All rights reserved.
           </p>
         </div>
       </div>

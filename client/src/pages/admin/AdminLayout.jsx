@@ -121,7 +121,7 @@ function Shell() {
       <aside className="border-b border-navy-700 bg-navy-900 p-4 lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between">
           <Link to="/admin" className="font-display text-xl text-ink-100">
-            Nouveau <span className="text-xs text-gold-400">admin</span>
+            Nouveau Capital <span className="text-xs text-gold-400">admin</span>
           </Link>
           <button
             type="button"

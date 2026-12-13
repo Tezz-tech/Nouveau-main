@@ -7,7 +7,7 @@ const link = (path, token) => `${env.clientUrl}${path}?token=${encodeURIComponen
 function wrap(title, bodyHtml) {
   return `<div style="background:#050B1A;padding:32px;font-family:Arial,sans-serif">
   <div style="max-width:480px;margin:auto;background:#0A1530;border:1px solid #1A2C5E;border-radius:12px;padding:32px;color:#EEF1F8">
-    <h1 style="font-family:Georgia,serif;font-weight:400;color:#c89a4c;margin:0 0 16px">Nouveau</h1>
+    <h1 style="font-family:Georgia,serif;font-weight:400;color:#c89a4c;margin:0 0 16px">Nouveau Capital</h1>
     <h2 style="font-size:18px;margin:0 0 16px">${title}</h2>${bodyHtml}
     <p style="color:#9AA6C2;font-size:12px;margin-top:32px">Trading involves risk. Your money stays in your own broker account.</p>
   </div></div>`;
