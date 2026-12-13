@@ -23,6 +23,17 @@ export function mapSdkError(err) {
   const name = err?.name ?? '';
   const status = err?.status;
 
+  // Our own MetaApi plan has lapsed, run out of credit or been refused: nothing the user can fix.
+  if (
+    name === 'ForbiddenError' ||
+    name === 'UnauthorizedError' ||
+    [401, 402, 403].includes(status) ||
+    /top[ -]?up|payment required|billing|insufficient (credit|account balance)|subscription.{0,30}(expired|ended|finished|inactive|cancell?ed)/i.test(
+      msg,
+    )
+  )
+    return new MetaApiError('service_down', msg);
+
   if (name === 'TooManyRequestsError' || status === 429) {
     const when = err?.metadata?.recommendedRetryTime ?? err?.recommendedRetryTime;
     const retryAfterMs = when ? Math.max(0, new Date(when).getTime() - Date.now()) : 5000;

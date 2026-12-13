@@ -52,6 +52,10 @@ export const USER_MESSAGES = {
     message: 'We are connecting a lot of accounts right now.',
     fix: 'Please wait a minute and try again.',
   },
+  service_down: {
+    message: 'MetaApi is currently down.',
+    fix: 'Please wait for a while and try again.',
+  },
   unavailable: {
     message: 'Our connection service is temporarily unavailable.',
     fix: 'Please try again in a few minutes.',
