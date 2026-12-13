@@ -14,12 +14,6 @@ import {
   publicAccount,
 } from '../services/accounts.js';
 import { publicTrade } from '../services/sync.js';
-import { ctraderStatus, ctraderAccounts, linkCtrader } from '../services/ctraderLink.js';
-
-const ctraderCode = z.object({ code: z.string().min(4).max(2000) }).strict();
-const ctraderChoice = z
-  .object({ ticket: z.string().min(10).max(20_000), ctid: z.string().regex(/^\d{1,20}$/) })
-  .strict();
 
 const tradesQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(30),
@@ -49,27 +43,6 @@ export function accountsRouter(limiters) {
     async (req, res) => {
       const { account, jobId } = await startLinking(owner(req), req.body, req);
       res.status(202).json({ account: publicAccount(account), jobId });
-    },
-  );
-
-  r.get('/ctrader', (_req, res) => res.json(ctraderStatus()));
-  r.post(
-    '/ctrader/accounts',
-    limiters.sensitive,
-    requireVerifiedEmail,
-    validate({ body: ctraderCode }),
-    async (req, res) => {
-      res.json(await ctraderAccounts(owner(req), req.body.code));
-    },
-  );
-  r.post(
-    '/ctrader/link',
-    limiters.sensitive,
-    requireVerifiedEmail,
-    validate({ body: ctraderChoice }),
-    async (req, res) => {
-      const account = await linkCtrader(owner(req), req.body, req);
-      res.status(201).json({ account: publicAccount(account) });
     },
   );
 

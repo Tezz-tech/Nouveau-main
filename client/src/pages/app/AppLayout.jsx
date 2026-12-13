@@ -65,9 +65,7 @@ function Shell() {
 
   // First sign-in: setup comes before everything else. Payment return pages are exempt so a
   // payment that finishes mid-setup is never lost.
-  const exempt = /^\/app\/(onboarding|billing\/(return|mock-checkout)|ctrader)/.test(
-    location.pathname,
-  );
+  const exempt = /^\/app\/(onboarding|billing\/(return|mock-checkout))/.test(location.pathname);
   if (!isLoading && me && !me.onboarding.completed && !exempt)
     return <Navigate to="/app/onboarding" replace />;
 

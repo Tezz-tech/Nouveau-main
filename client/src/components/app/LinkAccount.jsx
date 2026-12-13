@@ -6,7 +6,6 @@ import { useSocketEvent } from '../../lib/socket.js';
 import Button from '../ui/Button.jsx';
 import { formatMoney } from '../../lib/format.js';
 import { usePublicSettings } from '../../lib/policy.js';
-import { CTRADER_STARTED } from '../../pages/app/CtraderCallback.jsx';
 
 const STEPS = [
   ['deploying', 'Setting up your connection'],
@@ -158,66 +157,8 @@ export function LinkProgress({ accountId }) {
   );
 }
 
-/** cTrader needs no password here: the customer signs in on cTrader's own page. */
-function CtraderConnect({ authUrl }) {
-  return (
-    <section className="rounded-xl border border-navy-700 bg-navy-900 p-6">
-      <h2 className="font-display text-xl text-ink-100">Connect a cTrader account</h2>
-      <p className="mt-2 max-w-xl text-sm text-ink-400">
-        You sign in on cTrader&apos;s own page and allow Nouveau to place trades. We never see your
-        password, your money stays with your broker, and you can disconnect at any time.
-      </p>
-      <Button
-        className="mt-5"
-        onClick={() => {
-          try {
-            sessionStorage.setItem(CTRADER_STARTED, '1');
-          } catch {
-            /* the callback page copes without it */
-          }
-          window.location.assign(authUrl);
-        }}
-      >
-        Sign in with cTrader
-      </Button>
-    </section>
-  );
-}
-
-/** Link a broker account: MetaTrader, or cTrader when the site offers it. */
-export function LinkAccountForm() {
-  const [kind, setKind] = useState('metatrader');
-  const ctrader = useQuery({
-    queryKey: ['ctrader'],
-    queryFn: () => get('/accounts/ctrader'),
-  }).data;
-  if (!ctrader?.enabled) return <MetaTraderForm />;
-  return (
-    <div className="space-y-4">
-      <fieldset className="flex flex-wrap gap-2">
-        <legend className="mb-2 text-sm text-ink-400">Which platform is your account on?</legend>
-        {[
-          ['metatrader', 'MetaTrader 4 or 5'],
-          ['ctrader', 'cTrader'],
-        ].map(([value, label]) => (
-          <Button
-            key={value}
-            size="sm"
-            variant={kind === value ? 'primary' : 'secondary'}
-            aria-pressed={kind === value}
-            onClick={() => setKind(value)}
-          >
-            {label}
-          </Button>
-        ))}
-      </fieldset>
-      {kind === 'ctrader' ? <CtraderConnect authUrl={ctrader.authUrl} /> : <MetaTraderForm />}
-    </div>
-  );
-}
-
 /** Form to link a MetaTrader account. The trading password goes to the server once and is never stored. */
-function MetaTraderForm() {
+export function LinkAccountForm() {
   const qc = useQueryClient();
   const [accountId, setAccountId] = useState(null);
   const broker = usePublicSettings().data?.recommendedBroker;

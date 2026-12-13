@@ -251,12 +251,6 @@ export async function reconnectAccount(user, id, password, req) {
   if (!['error', 'disconnected'].includes(account.connectionState)) {
     throw new AppError(409, 'not_disconnected', 'This account is already connected.');
   }
-  if (account.platform === 'ctrader')
-    throw new AppError(
-      409,
-      'ctrader_reconnect',
-      'Connect this account again with “Sign in with cTrader” on your accounts page.',
-    );
   const gw = getMetaApi();
   try {
     if (account.metaApiAccountId) {
