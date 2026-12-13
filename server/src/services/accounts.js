@@ -12,6 +12,21 @@ import { audit } from './audit.js';
 import { notify } from './notify.js';
 import { cancelSubscription } from './subscriptions.js';
 
+/**
+ * Failures the customer can put right. The MetaApi account is kept (switched off) so that trying
+ * again does not pay the charge for adding a new one. Anything else is removed.
+ */
+const RETRYABLE = new Set([
+  'invalid_credentials',
+  'investor_password',
+  'trading_disabled',
+  'timeout',
+  'rate_limited',
+  'unavailable',
+  'service_down',
+  'unknown',
+]);
+
 export const toMinor = (major) => Math.round(Number(major) * 100);
 
 /** What the API returns for an account. Never includes the MetaApi id or any credential. */
@@ -59,6 +74,21 @@ function progress(account, step, status, extra = {}) {
  * @param {{platform: 'mt4'|'mt5', server: string, login: string, password: string, strategySlug?: string}} input
  */
 export async function startLinking(user, { platform, server, login, password, strategySlug }, req) {
+  // Filling the form again after a failure is a retry of the same account, not a new one.
+  const earlier = await TradingAccount.findOne({
+    user: user._id,
+    platform,
+    server,
+    login: String(login),
+    connectionState: 'error',
+    deletedAt: { $exists: false },
+  });
+  if (earlier) {
+    earlier.link = { step: 'created', status: 'running', strategySlug };
+    await earlier.save();
+    return reconnectAccount(user, earlier._id, password, req);
+  }
+
   const count = await TradingAccount.countDocuments({
     user: user._id,
     deletedAt: { $exists: false },
@@ -123,6 +153,13 @@ async function markFailed(account, err, { removeRemote = true } = {}) {
   const { message, fix } = userFacing(code);
   if (!(err instanceof MetaApiError))
     logger.error({ err: err.message, account: String(account._id) }, 'Unexpected link failure');
+  const keep = removeRemote && account.metaApiAccountId && RETRYABLE.has(code);
+  if (keep) {
+    removeRemote = false;
+    await getMetaApi()
+      .undeployAccount(account.metaApiAccountId)
+      .catch((e) => logger.warn({ err: e.message }, 'Could not switch off a failed account'));
+  }
   if (removeRemote && account.metaApiAccountId) {
     // Don't keep paying for an account that never connected.
     await getMetaApi()

@@ -17,6 +17,7 @@ import { Notification } from '../src/models/Notification.js';
 import { TradingAccount } from '../src/models/TradingAccount.js';
 import { Subscription } from '../src/models/Subscription.js';
 import { env } from '../src/config/env.js';
+import { undeployIdleAccounts } from '../src/services/sync.js';
 
 useTestDb();
 const ctx = useTradingEnv();
@@ -85,25 +86,22 @@ describe('linking a broker account', () => {
     ['investor (read-only) password', { password: 'investor-password' }, 'investor_password'],
     ['MT5 netting account', { server: 'Broker-Netting01' }, 'netting_account'],
     ['connection timeout', { login: '12349999' }, 'timeout'],
-  ])(
-    '%s: clear message with a fix, account not left running up costs',
-    async (_name, body, code) => {
-      const s = await sessionFor();
-      const res = await linkAccount(s, body);
-      const acc = await getAccount(s, res.body.account.id);
-      expect(acc.connectionState).toBe('error');
-      expect(acc.lastError.code).toBe(code);
+  ])('%s: clear message with a fix, nothing left running', async (_name, body, code) => {
+    const s = await sessionFor();
+    const res = await linkAccount(s, body);
+    const acc = await getAccount(s, res.body.account.id);
+    expect(acc.connectionState).toBe('error');
+    expect(acc.lastError.code).toBe(code);
 
-      const failed = ctx.eventsFor(s.id, 'account:link').find((e) => e.status === 'failed');
-      expect(failed.code).toBe(code);
-      expect(failed.message.length).toBeGreaterThan(10);
-      expect(failed.fix.length).toBeGreaterThan(10);
-      // The remote account was removed again, so we do not keep paying for it.
-      expect([...ctx.raw._accounts.values()].filter((a) => a.role === 'SUBSCRIBER')).toHaveLength(
-        0,
-      );
-    },
-  );
+    const failed = ctx.eventsFor(s.id, 'account:link').find((e) => e.status === 'failed');
+    expect(failed.code).toBe(code);
+    expect(failed.message.length).toBeGreaterThan(10);
+    expect(failed.fix.length).toBeGreaterThan(10);
+    // Kept but switched off when the customer can fix it (no second adding charge), else removed.
+    const fixable = ['invalid_credentials', 'investor_password', 'timeout'].includes(code);
+    const mine = [...ctx.raw._accounts.values()].filter((a) => a.role === 'SUBSCRIBER');
+    expect(mine.map((a) => a.state)).toEqual(fixable ? ['UNDEPLOYED'] : []);
+  });
 
   it('only treats netting as a problem on MT5 (MT4 is always hedging)', async () => {
     const s = await sessionFor();
@@ -171,6 +169,26 @@ describe('linking a broker account', () => {
     ).toBe(409); // already connected
   });
 
+  it('retries on the same MetaApi account, so it is not paid for twice', async () => {
+    const subscribers = () =>
+      [...ctx.raw._accounts.entries()].filter(([, a]) => a.role === 'SUBSCRIBER');
+    const s = await sessionFor();
+    const before = subscribers().length;
+    const first = await linkAccount(s, { login: '7770001', password: 'wrong-password' });
+    expect((await getAccount(s, first.body.account.id)).connectionState).toBe('error');
+    expect(subscribers()).toHaveLength(before + 1);
+    const [id, remote] = subscribers().at(-1);
+    expect(remote.state).toBe('UNDEPLOYED');
+
+    // The whole form again, not just the password box.
+    const again = await linkAccount(s, { login: '7770001' });
+    expect(again.status).toBe(202);
+    expect(again.body.account.id).toBe(first.body.account.id);
+    expect((await getAccount(s, first.body.account.id)).connectionState).toBe('connected');
+    expect(subscribers()).toHaveLength(before + 1);
+    expect(subscribers().at(-1)[0]).toBe(id);
+  });
+
   it('keeps accounts private to their owner', async () => {
     const a = await sessionFor();
     const b = await sessionFor();
@@ -209,5 +227,16 @@ describe('MetaApi gateway selection', () => {
   it('uses the mock in tests', () => {
     expect(GOOD.server).toBeTruthy();
     expect(ctx.gw.raw.kind).toBe('mock');
+  });
+});
+
+describe('a failed link nobody comes back to', () => {
+  it('is removed from MetaApi after the idle period', async () => {
+    const s = await sessionFor();
+    const res = await linkAccount(s, { login: '8880001', password: 'wrong-password' });
+    expect((await undeployIdleAccounts()).removed).toBe(0);
+    const later = new Date(Date.now() + (env.IDLE_UNDEPLOY_DAYS + 1) * 86_400_000);
+    expect((await undeployIdleAccounts({ now: later })).removed).toBe(1);
+    expect((await TradingAccount.findById(res.body.account.id)).metaApiAccountId).toBeUndefined();
   });
 });

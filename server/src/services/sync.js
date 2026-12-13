@@ -430,7 +430,31 @@ export async function undeployIdleAccounts({ now = new Date() } = {}) {
     await TradingAccount.updateOne({ _id: account._id }, { deployed: false, undeployedAt: now });
     undeployed++;
   }
-  return { undeployed };
+  return { undeployed, removed: await removeAbandonedLinks(cutoff) };
+}
+
+/** A failed link nobody came back to still costs a little each month: remove it. */
+async function removeAbandonedLinks(cutoff) {
+  const abandoned = await TradingAccount.find({
+    deletedAt: { $exists: false },
+    connectionState: 'error',
+    metaApiAccountId: { $exists: true },
+    'lastError.at': { $lt: cutoff },
+  });
+  let removed = 0;
+  for (const account of abandoned) {
+    try {
+      await getMetaApi().removeAccount(account.metaApiAccountId);
+    } catch (err) {
+      if (err.code !== 'not_found') {
+        logger.warn({ err: err.message }, 'Could not remove an abandoned account');
+        continue;
+      }
+    }
+    await TradingAccount.updateOne({ _id: account._id }, { $unset: { metaApiAccountId: 1 } });
+    removed++;
+  }
+  return removed;
 }
 
 /** Admin metric: how many MetaApi accounts are deployed (each one costs money). */

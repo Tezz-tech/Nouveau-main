@@ -246,11 +246,11 @@ describe('idle accounts', () => {
     const old = new Date(Date.now() - 30 * 86_400_000);
     await TradingAccount.updateOne({ _id: account._id }, { lastActivityAt: old });
 
-    expect(await undeployIdleAccounts()).toEqual({ undeployed: 0 }); // it is copying, so it is not idle
+    expect(await undeployIdleAccounts()).toMatchObject({ undeployed: 0 }); // it is copying, so it is not idle
 
     await request(app).post(`/api/subscriptions/${sub.subscription.id}/pause`).set(bearer(s.token));
     await TradingAccount.updateOne({ _id: account._id }, { lastActivityAt: old });
-    expect(await undeployIdleAccounts()).toEqual({ undeployed: 1 });
+    expect(await undeployIdleAccounts()).toMatchObject({ undeployed: 1 });
     expect(await TradingAccount.findById(account._id)).toMatchObject({ deployed: false });
     expect((await ctx.gw.getAccountState(account.metaApiAccountId)).state).toBe('UNDEPLOYED');
 
@@ -270,7 +270,7 @@ describe('idle accounts', () => {
   it('does not undeploy recently active accounts', async () => {
     const s = await sessionFor();
     await linkAccount(s);
-    expect(await undeployIdleAccounts()).toEqual({ undeployed: 0 });
+    expect(await undeployIdleAccounts()).toMatchObject({ undeployed: 0 });
   });
 });
 

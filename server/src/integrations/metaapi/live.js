@@ -218,7 +218,9 @@ export function createLiveMetaApi({ token, region, reliability = 'regular', sdk 
         server: account.server,
         magic: account.magic,
       });
-      await account.redeploy();
+      // A switched-off account is started by the linking job, with the new password.
+      if (account.state !== 'UNDEPLOYED' && account.state !== 'UNDEPLOYING')
+        await account.redeploy();
     }),
     deployAccount: guard(async (id) => (await accounts().getAccount(id)).deploy()),
     undeployAccount: guard(async (id) => (await accounts().getAccount(id)).undeploy()),
