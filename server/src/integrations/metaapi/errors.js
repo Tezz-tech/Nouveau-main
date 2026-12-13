@@ -42,7 +42,7 @@ export const USER_MESSAGES = {
   },
   trading_disabled: {
     message: 'Trading is switched off on this account.',
-    fix: 'Ask your broker to enable trading for the account, then link it again.',
+    fix: 'Most often this means the read-only investor password was used. Link it again with the main trading password. If you did use the main password, ask your broker to enable trading on the account.',
   },
   timeout: {
     message: 'Connecting to your broker took too long.',
