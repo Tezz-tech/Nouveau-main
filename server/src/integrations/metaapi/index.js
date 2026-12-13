@@ -4,6 +4,7 @@ import { createLimiter, createCircuitBreaker, withRetry } from '../../lib/resili
 import { isTransient } from './errors.js';
 import { createMockMetaApi } from './mock.js';
 import { createLiveMetaApi } from './live.js';
+import { withCtrader } from '../ctrader/adapter.js';
 
 /**
  * Wrap every adapter method in: a central limiter (MetaApi enforces rate limits per token), retry
@@ -59,6 +60,7 @@ export function getMetaApi() {
     });
     logger.info('MetaApi: mock mode (no real accounts or trades)');
   }
+  if (env.CTRADER_MODE !== 'off') instance = withCtrader(instance);
   return instance;
 }
 

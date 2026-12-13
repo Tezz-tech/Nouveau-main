@@ -9,12 +9,20 @@ import { PLATFORMS } from '@nouveau/shared';
 const schema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    platform: { type: String, enum: PLATFORMS, required: true },
+    platform: { type: String, enum: [...PLATFORMS, 'ctrader'], required: true },
     brokerName: String,
     server: { type: String, required: true },
     login: { type: String, required: true },
     accountType: { type: String, enum: ['hedging', 'netting', 'unknown'], default: 'unknown' },
-    metaApiAccountId: { type: String, index: true },
+    metaApiAccountId: { type: String, index: true }, // for cTrader: "ctrader:<account id>"
+    /** cTrader only. Tokens are encrypted and never loaded unless asked for. */
+    ctrader: {
+      ctid: String,
+      isLive: Boolean,
+      accessToken: { type: String, select: false },
+      refreshToken: { type: String, select: false },
+      expiresAt: Date,
+    },
     copyFactoryRole: { type: String, enum: ['SUBSCRIBER'], default: 'SUBSCRIBER' },
 
     connectionState: {

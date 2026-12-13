@@ -69,6 +69,11 @@ const schema = z.object({
   METAAPI_REGION: z.string().optional(), // e.g. london, new-york, singapore
   METAAPI_RELIABILITY: z.enum(['regular', 'high']).default('regular'),
   METAAPI_COST_PER_ACCOUNT_USD: z.coerce.number().min(0).default(0), // for the admin cost estimate
+  // cTrader Open API, offered alongside MetaApi. 'off' hides it.
+  CTRADER_MODE: z.enum(['off', 'mock', 'live']).default('off'),
+  CTRADER_CLIENT_ID: blankIsUnset(z.string().optional()),
+  CTRADER_CLIENT_SECRET: blankIsUnset(z.string().optional()),
+  CTRADER_COPY_SECONDS: z.coerce.number().int().min(2).default(10),
   // Account linking and monitoring
   LINK_TIMEOUT_SECONDS: z.coerce.number().int().default(600),
   MAX_ACCOUNTS_PER_USER: z.coerce.number().int().default(5),
@@ -165,6 +170,10 @@ export function loadEnv(source = process.env) {
       'Invalid environment configuration:\n  SMTP_URL is required when MAIL_MODE=smtp',
     );
   }
+  if (env.CTRADER_MODE === 'live' && !(env.CTRADER_CLIENT_ID && env.CTRADER_CLIENT_SECRET))
+    throw new Error(
+      'Invalid environment configuration:\n  CTRADER_CLIENT_ID and CTRADER_CLIENT_SECRET are required when CTRADER_MODE=live',
+    );
   const serverless = Boolean(env.VERCEL) || env.DEPLOY_TARGET === 'vercel';
   if (prod && serverless && !env.CRON_SECRET)
     throw new Error(

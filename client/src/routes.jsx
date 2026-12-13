@@ -87,6 +87,7 @@ export const routes = [
       },
       { path: 'predictions/:id', ...lazyRoute(() => import('./pages/app/predictions/Detail.jsx')) },
       { path: 'accounts', ...lazyRoute(() => import('./pages/app/Accounts.jsx')) },
+      { path: 'ctrader', ...lazyRoute(() => import('./pages/app/CtraderCallback.jsx')) },
       { path: 'accounts/:id', ...lazyRoute(() => import('./pages/app/AccountDetail.jsx')) },
       { path: 'billing', ...lazyRoute(() => import('./pages/app/Billing.jsx')) },
       {
