@@ -5,6 +5,7 @@ import { useAuth } from '../../store/auth.js';
 import { get } from '../../lib/api.js';
 import { POLL_MS, useLiveConnection, useSocketEvent } from '../../lib/socket.js';
 import { useExperienceMode, useMe } from '../../lib/me.js';
+import { marketsClosed } from '../../lib/market.js';
 import StatusPill from '../../components/ui/StatusPill.jsx';
 import RiskWarning from '../../components/ui/RiskWarning.jsx';
 import { isImpersonating, setImpersonation } from '../../lib/api.js';
@@ -119,6 +120,14 @@ function Shell() {
       </header>
 
       <main className="py-6">
+        {marketsClosed() && (
+          <p
+            role="status"
+            className="mb-4 rounded-lg border border-navy-700 bg-navy-900 p-3 text-sm text-ink-100"
+          >
+            Markets are closed at weekends. Trading resumes on Monday.
+          </p>
+        )}
         <Outlet />
       </main>
 
