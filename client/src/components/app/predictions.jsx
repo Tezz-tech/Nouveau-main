@@ -96,12 +96,18 @@ export function PredictionNote() {
 
 const fmt = (n) => (n == null ? '' : Number(n).toLocaleString('en', { maximumFractionDigits: 5 }));
 
-export function PredictionCard({ p }) {
+/** `example` draws an illustration: clearly marked, with its reason shown, and not a link. */
+export function PredictionCard({ p, example = false }) {
+  const Box = example ? 'div' : Link;
   return (
     <li>
-      <Link
-        to={`/app/predictions/${p.id}`}
-        className="block rounded-xl border border-navy-700 bg-navy-900 p-5 transition hover:border-gold-500/50"
+      <Box
+        {...(!example && { to: `/app/predictions/${p.id}` })}
+        className={`block rounded-xl border bg-navy-900 p-5 ${
+          example
+            ? 'border-dashed border-gold-500/50'
+            : 'border-navy-700 transition hover:border-gold-500/50'
+        }`}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -112,16 +118,23 @@ export function PredictionCard({ p }) {
               </span>
             </h2>
             <p className="text-xs text-ink-400">
-              {p.timeframe} · {p.botName} ·{' '}
-              {new Date(p.publishedAt).toLocaleString('en-GB', {
-                day: '2-digit',
-                month: 'short',
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
+              {p.timeframe} · {p.botName}
+              {!example &&
+                ` · ${new Date(p.publishedAt).toLocaleString('en-GB', {
+                  day: '2-digit',
+                  month: 'short',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}`}
             </p>
           </div>
-          <StatusChip status={p.status} resolved={p.resolved} />
+          {example ? (
+            <span className="rounded-full border border-gold-500/60 px-2.5 py-1 text-xs text-gold-400">
+              Example · not a live call
+            </span>
+          ) : (
+            <StatusChip status={p.status} resolved={p.resolved} />
+          )}
         </div>
         {p.locked ? (
           <p className="mt-4 rounded-md border border-dashed border-navy-700 p-3 text-sm text-ink-400">
@@ -147,6 +160,7 @@ export function PredictionCard({ p }) {
             ))}
           </dl>
         )}
+        {example && <p className="mt-4 text-sm text-ink-400">{p.rationale}</p>}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <Confidence value={p.confidence} />
           <span className="flex items-center gap-3 text-xs">
@@ -157,10 +171,10 @@ export function PredictionCard({ p }) {
               </PnlBadge>
             )}
             {p.overridden && <span className="text-gold-400">Corrected by Nouveau</span>}
-            <Countdown until={p.validUntil} resolved={p.resolved} />
+            {!example && <Countdown until={p.validUntil} resolved={p.resolved} />}
           </span>
         </div>
-      </Link>
+      </Box>
     </li>
   );
 }
