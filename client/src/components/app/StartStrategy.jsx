@@ -58,8 +58,8 @@ export default function StartStrategy({ strategy, defaultPreset = 'balanced' }) 
       <div className="rounded-xl border border-gold-500/50 bg-navy-900 p-6">
         <h2 className="font-display text-xl text-ink-100">Connect your broker account first</h2>
         <p className="mt-2 max-w-xl text-sm text-ink-400">
-          {strategy.name} trades on your own <Term id="broker" /> account. Connect it, then come
-          back here.
+          {strategy.name} trades on your own <Term id="broker" /> account. We recommend a new Exness
+          account. Connect it, then come back here.
         </p>
         <Link
           to="/app/accounts"

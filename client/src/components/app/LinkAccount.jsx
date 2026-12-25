@@ -179,9 +179,15 @@ export function LinkAccountForm() {
         it. The read-only investor password is not enough, because copied trades have to be placed.
         We do not store it, and you can disconnect at any time.
       </p>
+      {!accountId && (
+        <p className="mt-4 max-w-xl rounded-md border border-gold-500/40 bg-gold-500/10 px-3 py-2 text-sm text-ink-100">
+          <strong className="font-medium">We recommend using a new Exness account.</strong> A fresh
+          one keeps the copied trades separate from your other trading.
+        </p>
+      )}
       {!accountId && broker && (
         <p className="mt-3 max-w-xl text-sm text-ink-400">
-          No broker account yet? You can open one with{' '}
+          You can open your new account with{' '}
           <a
             href={broker.url}
             target="_blank"
@@ -190,7 +196,7 @@ export function LinkAccountForm() {
           >
             {broker.name}
           </a>
-          , a broker we have tested with. It is a suggestion, not a requirement.
+          . It is a recommendation, not a requirement.
         </p>
       )}
       {!accountId && (
@@ -216,7 +222,7 @@ export function LinkAccountForm() {
           </label>
           <label className="text-sm text-ink-400">
             Broker server
-            <input name="server" required placeholder="e.g. ICMarkets-Demo02" className={field} />
+            <input name="server" required placeholder="e.g. Exness-MT5Real" className={field} />
           </label>
           <label className="text-sm text-ink-400">
             Account number

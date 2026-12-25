@@ -20,7 +20,7 @@ export const GUIDES = [
     body: [
       '1. Sign up with your email and password, then review the risk disclosure.',
       '2. Explore free AI predictions and browse strategies. You do not need a broker account to explore Nouveau.',
-      '3. If you decide to copy a strategy, connect your broker account from Accounts. You need the server name, your account number and your main trading password. A new account can take several minutes to connect the first time. We use the password once and do not store it.',
+      '3. If you decide to copy a strategy, connect your broker account from Accounts (we recommend a new Exness account). You need the server name, your account number and your main trading password. A new account can take several minutes to connect the first time. We use the password once and do not store it.',
       '4. Read the strategy history, worst month and price before choosing a 1-month or 3-month plan and a risk setting (Careful, Balanced or Bold). Nothing is copied until payment is confirmed.',
       '5. Watch trades on Activity, performance on Analytics, and renewal dates on Subscriptions. Billing shows payments and performance-fee statements.',
       '6. Pause or stop copying at any time from Subscriptions. Your risk setting includes a loss limit that pauses copying if your balance falls by a set amount (never more than 40%).',

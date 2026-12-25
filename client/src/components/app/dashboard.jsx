@@ -157,8 +157,8 @@ export function NextStep({ accounts, subs }) {
       <div className="rounded-xl border border-gold-500/50 bg-navy-900 p-6">
         <h2 className="font-display text-xl text-ink-100">Connect your broker account</h2>
         <p className="mt-2 max-w-xl text-sm text-ink-400">
-          Strategies trade on your own broker account, so we need to connect it first. Your money
-          stays with your broker.
+          Strategies trade on your own broker account, so we need to connect it first. We recommend
+          a new Exness account. Your money stays with your broker.
         </p>
         <Link
           to="/app/accounts"
