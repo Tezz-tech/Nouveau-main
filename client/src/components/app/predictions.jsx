@@ -97,7 +97,7 @@ export function PredictionNote() {
 const fmt = (n) => (n == null ? '' : Number(n).toLocaleString('en', { maximumFractionDigits: 5 }));
 
 /** `example` draws an illustration: clearly marked, with its reason shown, and not a link. */
-export function PredictionCard({ p, example = false }) {
+export function PredictionCard({ p, example = false, asOf }) {
   const Box = example ? 'div' : Link;
   return (
     <li>
@@ -161,6 +161,12 @@ export function PredictionCard({ p, example = false }) {
           </dl>
         )}
         {example && <p className="mt-4 text-sm text-ink-400">{p.rationale}</p>}
+        {example && p.fundamentals && (
+          <div className="mt-3 border-t border-navy-700 pt-3">
+            <h3 className="text-xs text-ink-400">Fundamentals, as of {asOf}</h3>
+            <p className="mt-1 text-sm text-ink-400">{p.fundamentals}</p>
+          </div>
+        )}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <Confidence value={p.confidence} />
           <span className="flex items-center gap-3 text-xs">

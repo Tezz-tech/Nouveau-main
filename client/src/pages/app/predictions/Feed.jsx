@@ -6,7 +6,7 @@ import { useSocketEvent } from '../../../lib/socket.js';
 import Button from '../../../components/ui/Button.jsx';
 import Markdown from '../../../components/ui/Markdown.jsx';
 import { PredictionCard, PredictionNote } from '../../../components/app/predictions.jsx';
-import { EXAMPLE_PREDICTIONS } from '../../../content/examplePredictions.js';
+import { EXAMPLE_PREDICTIONS, EXAMPLES_AS_OF } from '../../../content/examplePredictions.js';
 import disclaimer from '../../../content/legal/predictions-disclaimer.md?raw';
 import { useContent } from '../../../lib/policy.js';
 
@@ -219,7 +219,7 @@ function FeedBody({ status }) {
           </p>
           <ul className="space-y-3">
             {EXAMPLE_PREDICTIONS.map((p) => (
-              <PredictionCard key={p.id} p={p} example />
+              <PredictionCard key={p.id} p={p} example asOf={EXAMPLES_AS_OF} />
             ))}
           </ul>
         </section>
