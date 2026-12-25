@@ -9,7 +9,7 @@ import { Setting } from '../src/models/Setting.js';
 import { Strategy } from '../src/models/Strategy.js';
 import { Bot } from '../src/models/Bot.js';
 import { Prediction } from '../src/models/Prediction.js';
-import { ensureAgentBots, syncAgentTrades } from '../src/services/agent.js';
+import { autoRunAgent, ensureAgentBots, syncAgentTrades } from '../src/services/agent.js';
 import { setAi } from '../src/services/ai.js';
 
 useTestDb();
@@ -124,6 +124,30 @@ describe('predictions from the agent', () => {
     await call('post', '/agent/scan', {});
     const p = await Prediction.findOne();
     expect((p.validUntil - p.publishedAt) / 86_400_000).toBeCloseTo(7, 1);
+  });
+
+  it('publishes on its own with auto trading off, without opening any trade', async () => {
+    await call('post', '/agent/connect', DETAILS);
+    const first = await autoRunAgent();
+    expect(first.standard.published).toBeGreaterThan(0);
+    expect(broker.positionsMap.size).toBe(0);
+    expect(await AgentTrade.countDocuments()).toBe(0);
+    await autoRunAgent();
+    const open = await Prediction.find({ resolved: false });
+    expect(new Set(open.map((p) => p.symbol)).size).toBe(open.length);
+  });
+
+  it('forecasts the days ahead while the market is closed', async () => {
+    await call('post', '/agent/connect', DETAILS);
+    const fresh = broker.candles;
+    // The last bar is three days old: a weekend or holiday.
+    broker.candles = async (...args) =>
+      (await fresh(...args)).map((b) => ({ ...b, t: b.t - 3 * 86_400_000 }));
+    await autoRunAgent();
+    const rows = await Prediction.find();
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((p) => p.timeframe === 'H4' && p.status === 'pending')).toBe(true);
+    expect(broker.positionsMap.size).toBe(0);
   });
 
   it('publishes from a single run, but never from a forced practice trade', async () => {

@@ -657,15 +657,27 @@ const rankSchema = z
  * Look at every market the account can afford and rank the best setups (possibly none). The AI
  * suggests a risk per setup; the code clamps it and refuses anything the account cannot afford.
  */
-export async function rankSetups({ user, tier, markets, events, lessons, mustTrade, balanceUsd }) {
+export async function rankSetups({
+  user,
+  tier,
+  markets,
+  events,
+  lessons,
+  mustTrade,
+  balanceUsd,
+  outlook = false,
+}) {
   const range = tier === 'micro' ? '1 to 3' : '0.25 to 1';
   const system = `You scan a list of markets for a trading agent on a DEMO account and pick the best setups to trade now, best first, at most 4. Prefer clean setups the account can afford, and skip markets with no clear case or with news close by. Returning no setups is a good answer when nothing is clear${mustTrade ? ', but this is a practice run requested by the operator, so return at least one setup and be honest about its confidence' : ''}. For each setup give a side, a confidence, the risk you want to take as a percentage of the account (a stronger, cleaner setup deserves more, inside these limits: ${range}), stopAtr (stop distance in multiples of ATR(14)) and rewardRatio (target distance divided by stop distance). Use the lessons from your own past trades and say which one mattered. ${SAFETY}`;
+  // A forecast of the coming days, published as predictions only. It works from the last prices, so
+  // it can be written while the market is closed.
+  const forecast = `You forecast the next few days (up to a week) for a list of markets, from 4-hour prices and the economic calendar. The market may be closed now: work from the last prices and say what could change at the reopen. Pick the markets with the clearest lean, best first, at most 4. For each give a side, a confidence, a risk percentage (inside these limits: ${range}), stopAtr (stop distance in multiples of ATR(14) on 4-hour bars), rewardRatio (target distance divided by stop distance) and reasoning a reader can follow. Be honest about confidence: a weak lean gets a low number. ${SAFETY}`;
   const prompt = `<tier>${tier}</tier>\n<account_balance_usd>${balanceUsd}</account_balance_usd>\n<markets>${JSON.stringify(markets)}</markets>\n<calendar>${JSON.stringify(events)}</calendar>\n<lessons_from_my_past_trades>${JSON.stringify(lessons)}</lessons_from_my_past_trades>`;
   return run({
     kind: 'rank',
     user,
     summary: `Scan of ${markets.length} markets`,
-    system,
+    system: outlook ? forecast : system,
     prompt,
     schema: rankSchema,
     input: { markets, tier, mustTrade },

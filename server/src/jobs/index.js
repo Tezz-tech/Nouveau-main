@@ -10,7 +10,12 @@ import { sweepBotHealth } from '../services/bots.js';
 import { evaluatePredictions } from '../services/predictions.js';
 import { linkAccountJob } from '../services/accounts.js';
 import { syncCalendar } from '../services/calendar.js';
-import { autoRunAgent, ensureAgentBots, syncAgentTrades } from '../services/agent.js';
+import {
+  autoRunAgent,
+  ensureAgentBots,
+  publishAgentOutlook,
+  syncAgentTrades,
+} from '../services/agent.js';
 import {
   syncAllTrades,
   snapshotAllEquity,
@@ -119,8 +124,9 @@ export async function startBackgroundWork() {
   for (const [name, ms] of every) await queue.schedule(name, ms);
   logger.info({ queue: queue.kind }, 'Background jobs scheduled');
   if (env.RUN_BOTS_IN_API) startInProcessBots();
-  await ensureAgentBots().catch((err) =>
-    logger.warn({ err: err.message }, 'Could not create the agent bot'),
-  );
+  // Not awaited: the first forecast waits on the broker and the AI, and the server must not.
+  ensureAgentBots()
+    .then(() => publishAgentOutlook())
+    .catch((err) => logger.warn({ err: err.message }, 'Could not start the agent forecasts'));
   return queue;
 }

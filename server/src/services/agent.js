@@ -238,8 +238,8 @@ const startOfDay = () => {
   return d;
 };
 
-const calendarFor = async (symbol) =>
-  (await eventsAround(symbol, new Date(), { beforeMs: 24 * 3_600_000, afterMs: 4 * 3_600_000 }))
+const calendarFor = async (symbol, afterMs = 4 * 3_600_000) =>
+  (await eventsAround(symbol, new Date(), { beforeMs: 24 * 3_600_000, afterMs }))
     .filter((e) => e.impact !== 'low')
     .slice(0, 12)
     .map((e) => ({
@@ -413,7 +413,7 @@ export async function ensureAgentBots() {
  * Show a setup on the Predictions page. The platform grades it like any other prediction. One open call per market at a time,
  * and a failure here never gets in the way of trading.
  */
-async function publishSetup(actor, tier, symbol, market, setup) {
+async function publishSetup(actor, tier, symbol, market, setup, timeframe = 'M15') {
   try {
     const bot = await agentBot(actor, tier);
     if (await Prediction.exists({ bot: bot._id, symbol, resolved: false })) return;
@@ -422,7 +422,7 @@ async function publishSetup(actor, tier, symbol, market, setup) {
     const stop = market.atr14 * setup.stopAtr;
     await publishPrediction(bot, {
       symbol,
-      timeframe: 'M15',
+      timeframe,
       direction: setup.action,
       entryZone: {
         from: at(market.price - market.atr14 * 0.1),
@@ -440,6 +440,57 @@ async function publishSetup(actor, tier, symbol, market, setup) {
       'Agent prediction not published',
     );
   }
+}
+
+/**
+ * Forecasts of the days ahead, published as predictions. It reads 4-hour bars up to the last close,
+ * so it works while the market is closed, and it never places an order. Markets that already have an
+ * open call are left out; when none is left the AI is not asked.
+ */
+export async function publishAgentOutlook(tier = 'standard') {
+  const cfg = await readConfig(tier);
+  if (!cfg?.accountId) return 0;
+  await haltIfKilled();
+  const bot = await agentBot(null, tier);
+  if (!bot.enabled) return 0;
+  const called = new Set(await Prediction.distinct('symbol', { bot: bot._id, resolved: false }));
+  const wanted = tierOf(tier).symbols.filter((s) => !called.has(s));
+  if (!wanted.length) return 0;
+
+  const broker = getAgentBroker();
+  const info = await checkedInfo(broker, cfg.accountId);
+  const list = await broker.symbols(cfg.accountId);
+  const markets = [];
+  const events = new Map();
+  for (const symbol of wanted) {
+    const brokerSymbol = resolveSymbol(list, symbol);
+    if (!brokerSymbol) continue;
+    const bars = await broker.candles(cfg.accountId, brokerSymbol, 200, '4h');
+    if (bars.length < 60) continue;
+    markets.push({ symbol, ...readMarket(bars) });
+    for (const ev of await calendarFor(symbol, 7 * 24 * 3_600_000)) events.set(ev.title, ev);
+  }
+  if (!markets.length) return 0;
+
+  const ranked = await rankSetups({
+    user: null,
+    tier,
+    markets: markets.map(({ closes, ...m }) => ({ ...m, closes: closes.slice(-20) })),
+    events: [...events.values()].slice(0, 20),
+    lessons: await lessons(),
+    mustTrade: false,
+    balanceUsd: round(riskBase(tier, info.equity), 2),
+    outlook: true,
+  });
+  for (const setup of ranked.setups) {
+    const m = markets.find((x) => x.symbol === setup.symbol);
+    if (m) await publishSetup(null, tier, setup.symbol, m, setup, 'H4');
+  }
+  return Prediction.countDocuments({
+    bot: bot._id,
+    resolved: false,
+    symbol: { $nin: [...called] },
+  });
 }
 
 /** One decision on one market, and the demo order if the AI chose a side. */
@@ -915,8 +966,19 @@ export async function autoRunAgent() {
   const out = {};
   for (const tier of TIER_KEYS) {
     const cfg = await readConfig(tier);
-    if (!cfg?.accountId || !cfg.auto) continue;
+    // The standard agent publishes its forecasts whether or not auto trading is on.
+    if (!cfg?.accountId || (!cfg.auto && tier !== 'standard')) continue;
     try {
+      let published;
+      if (tier === 'standard')
+        published = await publishAgentOutlook(tier).catch((err) => {
+          logger.warn({ err: err.message }, 'The agent forecast failed');
+          return 0;
+        });
+      if (!cfg.auto) {
+        out[tier] = { published };
+        continue;
+      }
       const managed = await manageAgent(null, { tier }, null);
       const scan = await scanAgent(null, { tier }, null);
       out[tier] = { ...managed, status: scan.trades[0]?.status };

@@ -74,9 +74,9 @@ export function createLiveBroker({ token, region, sdk }) {
     symbols: async (id) => (await connection(id)).conn.getSymbols(),
     spec: async (id, symbol) => (await connection(id)).conn.getSymbolSpecification(symbol),
     price: async (id, symbol) => (await connection(id)).conn.getSymbolPrice(symbol, false),
-    async candles(id, symbol, limit) {
+    async candles(id, symbol, limit, timeframe = '15m') {
       const { account } = await connection(id);
-      const got = await account.getHistoricalCandles(symbol, '15m', new Date(), limit);
+      const got = await account.getHistoricalCandles(symbol, timeframe, new Date(), limit);
       return (got ?? [])
         .map((c) => ({
           t: new Date(c.time).getTime(),
