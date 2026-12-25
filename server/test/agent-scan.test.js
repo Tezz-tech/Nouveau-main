@@ -9,7 +9,7 @@ import { Setting } from '../src/models/Setting.js';
 import { Strategy } from '../src/models/Strategy.js';
 import { Bot } from '../src/models/Bot.js';
 import { Prediction } from '../src/models/Prediction.js';
-import { syncAgentTrades } from '../src/services/agent.js';
+import { ensureAgentBots, syncAgentTrades } from '../src/services/agent.js';
 import { setAi } from '../src/services/ai.js';
 
 useTestDb();
@@ -112,6 +112,18 @@ describe('predictions from the agent', () => {
     const all = await Prediction.find({ resolved: false });
     expect(new Set(all.map((p) => p.symbol)).size).toBe(all.length);
     expect((await Bot.find()).map((b) => b.name)).toEqual(['ISI AI Agent']);
+  });
+
+  it('has its bot as soon as it is connected, and keeps a call open for a week', async () => {
+    await ensureAgentBots();
+    expect(await Bot.countDocuments()).toBe(0); // no agent connected, no bot
+    await call('post', '/agent/connect', DETAILS);
+    await ensureAgentBots();
+    await ensureAgentBots();
+    expect(await Bot.countDocuments()).toBe(1);
+    await call('post', '/agent/scan', {});
+    const p = await Prediction.findOne();
+    expect((p.validUntil - p.publishedAt) / 86_400_000).toBeCloseTo(7, 1);
   });
 
   it('publishes from a single run, but never from a forced practice trade', async () => {

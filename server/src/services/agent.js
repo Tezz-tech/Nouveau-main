@@ -395,18 +395,27 @@ async function placeTrade({
 const waitRow = (tier, symbol, note, extra = {}) =>
   AgentTrade.create({ tier, symbol, side: 'wait', status: 'waited', note, ...extra });
 
-const PREDICTION_VALID_MS = 4 * 3_600_000;
+const PREDICTION_VALID_MS = 7 * 24 * 3_600_000;
 const digitsFor = (symbol) => (symbol === 'XAUUSD' ? 2 : symbol.endsWith('JPY') ? 3 : 5);
 
+/** The bot a tier's predictions appear under. Disable it in Admin, Bots to stop them. */
+async function agentBot(actor, tier) {
+  const name = tierOf(tier).strategyName;
+  return (await Bot.findOne({ name })) ?? (await createBot(actor, { name }, null)).bot;
+}
+
+/** At server start: every connected agent has its bot, without waiting for its first setup. */
+export async function ensureAgentBots() {
+  for (const tier of TIER_KEYS) if ((await readConfig(tier))?.accountId) await agentBot(null, tier);
+}
+
 /**
- * Show a setup on the Predictions page, under a bot named after the tier's strategy (disable that bot
- * to stop it). The platform grades it like any other prediction. One open call per market at a time,
+ * Show a setup on the Predictions page. The platform grades it like any other prediction. One open call per market at a time,
  * and a failure here never gets in the way of trading.
  */
 async function publishSetup(actor, tier, symbol, market, setup) {
   try {
-    const name = tierOf(tier).strategyName;
-    const bot = (await Bot.findOne({ name })) ?? (await createBot(actor, { name }, null)).bot;
+    const bot = await agentBot(actor, tier);
     if (await Prediction.exists({ bot: bot._id, symbol, resolved: false })) return;
     const at = (v) => round(v, digitsFor(symbol));
     const sign = setup.action === 'buy' ? 1 : -1;
