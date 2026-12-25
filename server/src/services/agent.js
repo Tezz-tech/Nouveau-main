@@ -1,7 +1,9 @@
 import { atr, ema, rsi } from '@nouveau/shared/indicators';
 import { AppError } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
-import { getAgentBroker } from '../integrations/agentBroker.js';
+import { getAgentBroker, resolveSymbol } from '../integrations/agentBroker.js';
+import { Bot } from '../models/Bot.js';
+import { Prediction } from '../models/Prediction.js';
 import { getMetaApi } from '../integrations/metaapi/index.js';
 import { MasterAccount } from '../models/MasterAccount.js';
 import { Strategy } from '../models/Strategy.js';
@@ -18,8 +20,9 @@ import {
   reviewClosedTrade,
 } from './ai.js';
 import { audit } from './audit.js';
-import { getGlobalKill } from './bots.js';
+import { createBot, getGlobalKill } from './bots.js';
 import { blackoutEvent, eventsAround } from './context.js';
+import { publishPrediction } from './predictions.js';
 import {
   AGENT_TIERS,
   TIER_KEYS,
@@ -212,11 +215,7 @@ const lessons = async (limit = 8) =>
     lesson: t.review.lesson,
   }));
 
-/** Brokers add suffixes (Exness calls gold "XAUUSDm"). */
-export const resolveSymbol = (list, base) =>
-  list.find((s) => s === base) ??
-  list.find((s) => s.startsWith(base)) ??
-  (base === 'XAUUSD' ? list.find((s) => s.startsWith('GOLD')) : undefined);
+export { resolveSymbol };
 
 const round = (v, d) => Number(v.toFixed(d));
 
@@ -396,6 +395,44 @@ async function placeTrade({
 const waitRow = (tier, symbol, note, extra = {}) =>
   AgentTrade.create({ tier, symbol, side: 'wait', status: 'waited', note, ...extra });
 
+const PREDICTION_VALID_MS = 4 * 3_600_000;
+const digitsFor = (symbol) => (symbol === 'XAUUSD' ? 2 : symbol.endsWith('JPY') ? 3 : 5);
+
+/**
+ * Show a setup on the Predictions page, under a bot named after the tier's strategy (disable that bot
+ * to stop it). The platform grades it like any other prediction. One open call per market at a time,
+ * and a failure here never gets in the way of trading.
+ */
+async function publishSetup(actor, tier, symbol, market, setup) {
+  try {
+    const name = tierOf(tier).strategyName;
+    const bot = (await Bot.findOne({ name })) ?? (await createBot(actor, { name }, null)).bot;
+    if (await Prediction.exists({ bot: bot._id, symbol, resolved: false })) return;
+    const at = (v) => round(v, digitsFor(symbol));
+    const sign = setup.action === 'buy' ? 1 : -1;
+    const stop = market.atr14 * setup.stopAtr;
+    await publishPrediction(bot, {
+      symbol,
+      timeframe: 'M15',
+      direction: setup.action,
+      entryZone: {
+        from: at(market.price - market.atr14 * 0.1),
+        to: at(market.price + market.atr14 * 0.1),
+      },
+      stopLoss: at(market.price - sign * stop),
+      takeProfits: [at(market.price + sign * stop * setup.rewardRatio)],
+      confidence: setup.confidence,
+      rationale: setup.reasoning.slice(0, 600),
+      validUntil: new Date(Date.now() + PREDICTION_VALID_MS),
+    });
+  } catch (err) {
+    logger.warn(
+      { err: err.message, issues: err.details?.issues, symbol },
+      'Agent prediction not published',
+    );
+  }
+}
+
 /** One decision on one market, and the demo order if the AI chose a side. */
 export async function runAgent(actor, { symbol, mustTrade = false, tier = 'standard' }, req) {
   const cfg = await connected(tier);
@@ -438,6 +475,8 @@ export async function runAgent(actor, { symbol, mustTrade = false, tier = 'stand
     };
     if (d.action === 'wait')
       return view(await wait('The agent chose to wait.', { ...record, brokerSymbol }));
+    // A forced practice trade is not a call the agent believes in, so it is not published.
+    if (!mustTrade) await publishSetup(actor, tier, symbol, market, d);
     const placed = await placeTrade({
       actor,
       req,
@@ -557,6 +596,12 @@ export async function scanAgent(actor, { mustTrade = false, tier = 'standard' } 
     const trades = [];
     const bySymbol = new Map(candidates.map((m) => [m.symbol, m]));
     const used = new Set();
+    // Every setup the AI ranked is a prediction, whether or not this account goes on to trade it.
+    if (!mustTrade)
+      for (const setup of ranked.setups) {
+        const m = bySymbol.get(setup.symbol);
+        if (m) await publishSetup(actor, tier, setup.symbol, m, setup);
+      }
     for (const setup of ranked.setups) {
       if (trades.filter((t) => t.status === 'open').length >= tc.maxNewPerScan) break;
       const m = bySymbol.get(setup.symbol);

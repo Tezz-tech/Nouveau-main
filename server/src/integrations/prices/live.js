@@ -14,7 +14,7 @@ const METAAPI_TF = { M15: '15m', H1: '1h', H4: '4h' };
  * 1000 candles a call, so we page back from the end of the range until we pass its start.
  * It has not been run against a real account.
  */
-export function createLivePrices({ token, getAccountId, sdk }) {
+export function createLivePrices({ token, getAccountId, sdk, brokerSymbol }) {
   const lib = sdk ?? require('metaapi.cloud-sdk');
   const MetaApi = lib.default ?? lib;
   const api = new MetaApi(token);
@@ -22,15 +22,17 @@ export function createLivePrices({ token, getAccountId, sdk }) {
   async function account() {
     const id = await getAccountId();
     if (!id) throw new Error('No deployed master account is available for the price feed');
-    return api.metatraderAccountApi.getAccount(id);
+    return { id, acc: await api.metatraderAccountApi.getAccount(id) };
   }
 
   async function page(symbol, tf, fromMs, toMs, maxPages) {
-    const acc = await account();
+    const { id, acc } = await account();
+    // The broker may know the market by another name (XAUUSDm); ask for it by that one.
+    const name = (await brokerSymbol?.(id, symbol)) ?? symbol;
     const out = new Map();
     let cursor = new Date(toMs);
     for (let p = 0; p < maxPages; p++) {
-      const got = await acc.getHistoricalCandles(symbol, tf, cursor, 1000);
+      const got = await acc.getHistoricalCandles(name, tf, cursor, 1000);
       if (!got?.length) break;
       for (const c of got) {
         const t = new Date(c.time).getTime();

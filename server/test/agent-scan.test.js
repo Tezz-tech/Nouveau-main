@@ -7,6 +7,8 @@ import { AgentTrade } from '../src/models/AgentTrade.js';
 import { MarketEvent } from '../src/models/BotEngine.js';
 import { Setting } from '../src/models/Setting.js';
 import { Strategy } from '../src/models/Strategy.js';
+import { Bot } from '../src/models/Bot.js';
+import { Prediction } from '../src/models/Prediction.js';
 import { syncAgentTrades } from '../src/services/agent.js';
 import { setAi } from '../src/services/ai.js';
 
@@ -90,6 +92,35 @@ describe('scanning the whole list', () => {
     const real = await call('post', '/agent/scan', {});
     expect(real.status).toBe(409);
     expect(real.body.error.code).toBe('demo_only');
+  });
+});
+
+describe('predictions from the agent', () => {
+  beforeEach(() => Promise.all([Prediction, Bot].map((m) => m.deleteMany({}))));
+
+  it('publishes each setup once, with levels on the right side of the entry', async () => {
+    await call('post', '/agent/connect', DETAILS);
+    await call('post', '/agent/scan', {});
+    const first = await Prediction.find();
+    expect(first.length).toBeGreaterThan(0);
+    for (const p of first) {
+      const up = p.direction === 'buy' ? 1 : -1;
+      expect(up * (p.entryZone.from - p.stopLoss)).toBeGreaterThan(0);
+      expect(up * (p.takeProfits[0] - p.entryZone.to)).toBeGreaterThan(0);
+    }
+    await call('post', '/agent/scan', {});
+    const all = await Prediction.find({ resolved: false });
+    expect(new Set(all.map((p) => p.symbol)).size).toBe(all.length);
+    expect((await Bot.find()).map((b) => b.name)).toEqual(['ISI AI Agent']);
+  });
+
+  it('publishes from a single run, but never from a forced practice trade', async () => {
+    await call('post', '/agent/connect', DETAILS);
+    await call('post', '/agent/run', { symbol: 'EURUSD', mustTrade: true });
+    expect(await Prediction.countDocuments()).toBe(0);
+    const run = await call('post', '/agent/run', { symbol: 'GBPUSD' });
+    const expected = run.body.decision.side === 'wait' ? 0 : 1;
+    expect(await Prediction.countDocuments()).toBe(expected);
   });
 });
 

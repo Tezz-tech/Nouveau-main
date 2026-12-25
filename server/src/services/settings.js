@@ -56,7 +56,16 @@ export const DEFAULTS = {
   /** Predictions: the master switch and countries it is off in. */
   predictionsEnabled: true,
   predictionsBlockedCountries: [],
-  predictionsSymbols: ['XAUUSD', 'EURUSD', 'GBPUSD', 'USDJPY'],
+  predictionsSymbols: [
+    'XAUUSD',
+    'EURUSD',
+    'GBPUSD',
+    'USDJPY',
+    'AUDUSD',
+    'USDCAD',
+    'NZDUSD',
+    'USDCHF',
+  ],
   predictionsTimeframes: ['M15', 'H1', 'H4', 'D1'],
   fxToUsd: { USD: 1, EUR: 1.08, GBP: 1.27, CAD: 0.73, AUD: 0.65, CHF: 1.12, ZAR: 0.055 },
 };

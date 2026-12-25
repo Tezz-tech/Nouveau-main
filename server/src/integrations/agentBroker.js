@@ -5,6 +5,12 @@ import { env } from '../config/env.js';
 const require = createRequire(import.meta.url);
 const OK_CODES = new Set([0, 10008, 10009, 10010, 10025]);
 
+/** Brokers add suffixes (Exness calls gold "XAUUSDm"). */
+export const resolveSymbol = (list, base) =>
+  list.find((s) => s === base) ??
+  list.find((s) => s.startsWith(base)) ??
+  (base === 'XAUUSD' ? list.find((s) => s.startsWith('GOLD')) : undefined);
+
 /** The AI agent's view of one MetaTrader account, through MetaApi. */
 export function createLiveBroker({ token, region, sdk }) {
   const lib = sdk ?? require('metaapi.cloud-sdk');

@@ -2,6 +2,7 @@ import { env } from '../../config/env.js';
 import { MasterAccount } from '../../models/MasterAccount.js';
 import { createMockPrices } from './mock.js';
 import { createLivePrices } from './live.js';
+import { getAgentBroker, resolveSymbol } from '../agentBroker.js';
 
 let instance = null;
 
@@ -12,6 +13,8 @@ export function getPrices() {
     env.METAAPI_MODE === 'live'
       ? createLivePrices({
           token: env.METAAPI_TOKEN,
+          brokerSymbol: async (id, symbol) =>
+            resolveSymbol(await getAgentBroker().symbols(id), symbol),
           getAccountId: async () =>
             (
               await MasterAccount.findOne({
