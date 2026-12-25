@@ -128,7 +128,7 @@ function Trade({ t, onClose, closing }) {
 export default function Agent() {
   const qc = useQueryClient();
   const [tier, setTier] = useState('standard');
-  const [symbol, setSymbol] = useState('XAUUSD');
+  const [query, setQuery] = useState('');
   const [mustTrade, setMustTrade] = useState(false);
   const { data, error } = useQuery({
     queryKey: KEY(tier),
@@ -138,7 +138,7 @@ export default function Agent() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin', 'agent'] });
   const store = (d) => qc.setQueryData(KEY(tier), d);
   const run = useMutation({
-    mutationFn: () => post('/admin/agent/run', { symbol, mustTrade, tier }),
+    mutationFn: () => post('/admin/agent/run', { query: query.trim(), mustTrade, tier }),
     onSettled: refresh,
   });
   const scan = useMutation({
@@ -154,7 +154,7 @@ export default function Agent() {
     onSuccess: store,
   });
   const auto = useMutation({
-    mutationFn: (on) => post('/admin/agent/auto', { auto: on, symbol, tier }),
+    mutationFn: (on) => post('/admin/agent/auto', { auto: on, tier }),
     onSuccess: store,
   });
   const plan = useMutation({
@@ -188,7 +188,7 @@ export default function Agent() {
             aria-selected={x.tier === tier}
             onClick={() => {
               setTier(x.tier);
-              setSymbol(x.tier === 'micro' ? 'AUDUSD' : 'XAUUSD');
+              setQuery('');
             }}
             className={`rounded-md border px-3 py-1.5 text-sm ${
               x.tier === tier
@@ -225,15 +225,21 @@ export default function Agent() {
             </p>
           )}
           <div className="mt-4 flex flex-wrap items-end gap-3">
-            <label className="text-sm text-ink-400">
-              Market
-              <select value={symbol} onChange={(e) => setSymbol(e.target.value)} className={field}>
-                {data.symbols.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
+            <label className="w-full text-sm text-ink-400">
+              What should the agent search for?
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                maxLength={200}
+                placeholder="e.g. gold, BTCUSD, or a sell setup on the pound"
+                className={`w-full ${field}`}
+              />
             </label>
-            <Button disabled={!a.connected} loading={run.isPending} onClick={() => run.mutate()}>
+            <Button
+              disabled={!a.connected || query.trim().length < 2}
+              loading={run.isPending}
+              onClick={() => run.mutate()}
+            >
               Let the AI trade now
             </Button>
             <Button
@@ -262,6 +268,12 @@ export default function Agent() {
               {usd(data.limits.dailyLossUsd)}, at most {usd(data.limits.openRiskLimitUsd)} at risk
               at once. Today {usd(data.limits.todayPnlUsd)} · at risk now{' '}
               {usd(data.limits.openRiskUsd)}
+            </p>
+          )}
+          {run.data?.scan && <p className="mt-2 text-sm text-ink-100">{run.data.scan.summary}</p>}
+          {run.data?.decision && (
+            <p className="mt-2 text-sm text-ink-100">
+              {run.data.decision.symbol}: {run.data.decision.note ?? run.data.decision.reasoning}
             </p>
           )}
           {scan.data && (

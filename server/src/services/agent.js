@@ -27,6 +27,8 @@ import {
   AGENT_TIERS,
   TIER_KEYS,
   betterStop,
+  canTrade,
+  marketsIn,
   canAddTo,
   capsCheck,
   clampRisk,
@@ -494,10 +496,14 @@ export async function publishAgentOutlook(tier = 'standard') {
 }
 
 /** One decision on one market, and the demo order if the AI chose a side. */
-export async function runAgent(actor, { symbol, mustTrade = false, tier = 'standard' }, req) {
+export async function runAgent(
+  actor,
+  { symbol, mustTrade = false, tier = 'standard', focus },
+  req,
+) {
   const cfg = await connected(tier);
   const tc = tierOf(tier);
-  if (!tc.symbols.includes(symbol))
+  if (!canTrade(tier, symbol))
     throw new AppError(400, 'bad_symbol', `The ${tc.label} agent trades ${tc.symbols.join(', ')}.`);
   await haltIfKilled();
   const broker = getAgentBroker();
@@ -524,7 +530,15 @@ export async function runAgent(actor, { symbol, mustTrade = false, tier = 'stand
     const market = readMarket(bars);
     const events = await calendarFor(symbol);
     const past = await lessons();
-    const d = await decideTrade({ user: actor, symbol, market, events, lessons: past, mustTrade });
+    const d = await decideTrade({
+      user: actor,
+      symbol,
+      market,
+      events,
+      lessons: past,
+      mustTrade,
+      focus,
+    });
     const record = {
       confidence: d.confidence,
       reasoning: d.reasoning,
@@ -574,10 +588,34 @@ async function readMarkets(cfg, tc) {
 }
 
 /**
+ * What the admin typed. One market named: decide on that one. None, or several: scan (the ones
+ * named, or the whole list). The words go to the AI too; every limit stays in code.
+ */
+export async function searchAgent(actor, { query, mustTrade = false, tier = 'standard' }, req) {
+  const named = marketsIn(query);
+  const usable = named.filter((s) => canTrade(tier, s));
+  if (named.length && !usable.length)
+    throw new AppError(
+      400,
+      'bad_symbol',
+      `The ${tierOf(tier).label} agent cannot trade ${named.join(', ')}.`,
+    );
+  const options = { mustTrade, tier, focus: query };
+  if (usable.length === 1)
+    return { decision: await runAgent(actor, { ...options, symbol: usable[0] }, req) };
+  const only = usable.filter((s) => tierOf(tier).symbols.includes(s));
+  return { scan: await scanAgent(actor, { ...options, only }, req) };
+}
+
+/**
  * Scan the whole list, have the AI rank the setups, and take the best one or two the account can
  * afford. Every limit is checked here, in code, for each one.
  */
-export async function scanAgent(actor, { mustTrade = false, tier = 'standard' } = {}, req) {
+export async function scanAgent(
+  actor,
+  { mustTrade = false, tier = 'standard', focus, only } = {},
+  req,
+) {
   const cfg = await connected(tier);
   const tc = tierOf(tier);
   await haltIfKilled();
@@ -603,7 +641,8 @@ export async function scanAgent(actor, { mustTrade = false, tier = 'standard' } 
     const skipped = [];
     const held = new Set(exp.open.map((t) => t.symbol));
     const candidates = [];
-    for (const m of await readMarkets(cfg, tc)) {
+    const wanted = only?.length ? { ...tc, symbols: only } : tc;
+    for (const m of await readMarkets(cfg, wanted)) {
       if (held.has(m.symbol)) continue;
       const news = await blackoutEvent(m.symbol, NEWS_PAUSE_MINUTES);
       if (news) {
@@ -651,6 +690,7 @@ export async function scanAgent(actor, { mustTrade = false, tier = 'standard' } 
       lessons: past,
       mustTrade,
       balanceUsd: round(riskBase(tier, info.equity), 2),
+      focus,
     });
 
     const trades = [];

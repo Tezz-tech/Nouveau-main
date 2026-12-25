@@ -55,6 +55,37 @@ export const tierOf = (key = 'standard') => {
   return t;
 };
 
+const NAMES = [
+  [/\bgold\b/i, 'XAUUSD'],
+  [/\bsilver\b/i, 'XAGUSD'],
+  [/\beuro\b/i, 'EURUSD'],
+  [/\b(pound|sterling|cable)\b/i, 'GBPUSD'],
+  [/\byen\b/i, 'USDJPY'],
+  [/\b(aussie|australian dollar)\b/i, 'AUDUSD'],
+  [/\b(loonie|canadian dollar)\b/i, 'USDCAD'],
+  [/\b(kiwi|new zealand dollar)\b/i, 'NZDUSD'],
+  [/\b(franc|swissie)\b/i, 'USDCHF'],
+  [/\bbitcoin\b/i, 'BTCUSD'],
+  [/\b(ethereum|ether)\b/i, 'ETHUSD'],
+];
+
+/** The markets a typed request names: by symbol ("eurusd", "BTC/USD") or by everyday name ("gold"). */
+export function marketsIn(text = '') {
+  const found = NAMES.filter(([re]) => re.test(text)).map(([, s]) => s);
+  for (const [, a, b] of text.matchAll(/\b([a-z]{3,5})\/?(usd)\b|\b(?:usd)\/?(?:jpy|cad|chf)\b/gi))
+    if (a) found.push((a + b).toUpperCase());
+  for (const [s] of text.matchAll(/\busd\/?(?:jpy|cad|chf)\b/gi))
+    found.push(s.replace('/', '').toUpperCase());
+  return [...new Set(found)];
+}
+
+/**
+ * Whether a tier may trade a market. The standard agent also takes anything else priced in US
+ * dollars, because the risk sums are right for those; Micro keeps to its short list.
+ */
+export const canTrade = (tier, symbol) =>
+  tierOf(tier).symbols.includes(symbol) || (tier === 'standard' && /^[A-Z]{3,5}USD$/.test(symbol));
+
 const r2 = (v) => Math.round(v * 100) / 100;
 
 /** What the sizes are measured against: the whole account, or the fixed reference for the micro tier. */

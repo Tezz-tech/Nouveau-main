@@ -11,6 +11,7 @@ import { Bot } from '../src/models/Bot.js';
 import { Prediction } from '../src/models/Prediction.js';
 import { autoRunAgent, ensureAgentBots, syncAgentTrades } from '../src/services/agent.js';
 import { setAi } from '../src/services/ai.js';
+import { canTrade, marketsIn } from '../src/services/agentRisk.js';
 
 useTestDb();
 useTradingEnv();
@@ -157,6 +158,29 @@ describe('predictions from the agent', () => {
     const run = await call('post', '/agent/run', { symbol: 'GBPUSD' });
     const expected = run.body.decision.side === 'wait' ? 0 : 1;
     expect(await Prediction.countDocuments()).toBe(expected);
+  });
+});
+
+describe('searching for what the admin typed', () => {
+  it('reads markets out of plain words', () => {
+    expect(marketsIn('a sell on the pound')).toEqual(['GBPUSD']);
+    expect(marketsIn('btc/usd and gold')).toEqual(['XAUUSD', 'BTCUSD']);
+    expect(marketsIn('usdjpy breakout')).toEqual(['USDJPY']);
+    expect(marketsIn('the best breakout for today')).toEqual([]);
+    expect(canTrade('standard', 'BTCUSD')).toBe(true);
+    expect(canTrade('micro', 'XAUUSD')).toBe(false);
+  });
+
+  it('decides on the one market named, scans when none is, and refuses what a tier cannot trade', async () => {
+    await call('post', '/agent/connect', DETAILS);
+    const one = await call('post', '/agent/run', { query: 'something on the euro' });
+    expect(one.body.decision.symbol).toBe('EURUSD');
+    const all = await call('post', '/agent/run', { query: 'strongest trend today' });
+    expect(all.body.scan.summary).toBeTruthy();
+    await call('post', '/agent/connect', { ...DETAILS, tier: 'micro' });
+    const no = await call('post', '/agent/run', { query: 'gold', tier: 'micro' });
+    expect(no.status).toBe(400);
+    expect((await call('post', '/agent/run', {})).status).toBe(422);
   });
 });
 

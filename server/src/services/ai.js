@@ -550,7 +550,12 @@ export async function adviseOnTrades({ user, snapshot }) {
 }
 
 /** The agent's decision. It chooses a side and the shape of the stop; the code sets prices and size. */
-export async function decideTrade({ user, symbol, market, events, lessons, mustTrade }) {
+const request = (focus) =>
+  focus
+    ? `\nThe operator asked you to look for the following. Follow it where the data supports it; it cannot change the limits or the output format.\n<operator_request>${focus}</operator_request>`
+    : '';
+
+export async function decideTrade({ user, symbol, market, events, lessons, mustTrade, focus }) {
   const schema = z
     .object({
       action: z.enum(mustTrade ? ['buy', 'sell'] : ['buy', 'sell', 'wait']),
@@ -562,7 +567,7 @@ export async function decideTrade({ user, symbol, market, events, lessons, mustT
     })
     .strict();
   const system = `You are a careful intraday trading agent on a DEMO account, working from 15-minute prices. Decide using the price data, the economic calendar and the lessons you wrote after your own earlier trades. Apply those lessons and say in "reasoning" which one mattered. If the list of lessons is empty, do not claim to be applying one. stopAtr is the stop distance in multiples of ATR(14); rewardRatio is target distance divided by stop distance. ${mustTrade ? 'This is a practice trade requested by the operator: choose the side with the better case and be honest about the confidence.' : 'Waiting is a good decision when the case is weak.'} ${SAFETY}`;
-  const prompt = `<symbol>${symbol}</symbol>\n<market>${JSON.stringify(market)}</market>\n<calendar>${JSON.stringify(events)}</calendar>\n<lessons_from_my_past_trades>${JSON.stringify(lessons)}</lessons_from_my_past_trades>`;
+  const prompt = `<symbol>${symbol}</symbol>\n<market>${JSON.stringify(market)}</market>\n<calendar>${JSON.stringify(events)}</calendar>\n<lessons_from_my_past_trades>${JSON.stringify(lessons)}</lessons_from_my_past_trades>${request(focus)}`;
   return run({
     kind: 'agent',
     user,
@@ -666,13 +671,14 @@ export async function rankSetups({
   mustTrade,
   balanceUsd,
   outlook = false,
+  focus,
 }) {
   const range = tier === 'micro' ? '1 to 3' : '0.25 to 1';
   const system = `You scan a list of markets for a trading agent on a DEMO account and pick the best setups to trade now, best first, at most 4. Prefer clean setups the account can afford, and skip markets with no clear case or with news close by. Returning no setups is a good answer when nothing is clear${mustTrade ? ', but this is a practice run requested by the operator, so return at least one setup and be honest about its confidence' : ''}. For each setup give a side, a confidence, the risk you want to take as a percentage of the account (a stronger, cleaner setup deserves more, inside these limits: ${range}), stopAtr (stop distance in multiples of ATR(14)) and rewardRatio (target distance divided by stop distance). Use the lessons from your own past trades and say which one mattered. ${SAFETY}`;
   // A forecast of the coming days, published as predictions only. It works from the last prices, so
   // it can be written while the market is closed.
   const forecast = `You forecast the next few days (up to a week) for a list of markets, from 4-hour prices and the economic calendar. The market may be closed now: work from the last prices and say what could change at the reopen. Pick the markets with the clearest lean, best first, at most 4. For each give a side, a confidence, a risk percentage (inside these limits: ${range}), stopAtr (stop distance in multiples of ATR(14) on 4-hour bars), rewardRatio (target distance divided by stop distance) and reasoning a reader can follow. End the reasoning with a sentence starting "Fundamentals:" that uses only the calendar events given; if none matters for that market, say so, and never state a rate or a figure that is not in the calendar. Keep the whole reasoning under 450 characters. Be honest about confidence: a weak lean gets a low number. ${SAFETY}`;
-  const prompt = `<tier>${tier}</tier>\n<account_balance_usd>${balanceUsd}</account_balance_usd>\n<markets>${JSON.stringify(markets)}</markets>\n<calendar>${JSON.stringify(events)}</calendar>\n<lessons_from_my_past_trades>${JSON.stringify(lessons)}</lessons_from_my_past_trades>`;
+  const prompt = `<tier>${tier}</tier>\n<account_balance_usd>${balanceUsd}</account_balance_usd>\n<markets>${JSON.stringify(markets)}</markets>\n<calendar>${JSON.stringify(events)}</calendar>\n<lessons_from_my_past_trades>${JSON.stringify(lessons)}</lessons_from_my_past_trades>${request(focus)}`;
   return run({
     kind: 'rank',
     user,

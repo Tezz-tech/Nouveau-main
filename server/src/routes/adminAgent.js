@@ -15,6 +15,7 @@ import {
   connectAgent,
   disconnectAgent,
   runAgent,
+  searchAgent,
   setAgentAuto,
 } from '../services/agent.js';
 import { calendar } from '../services/calendar.js';
@@ -36,11 +37,14 @@ const connectSchema = z
   .strict();
 const runSchema = z
   .object({
-    symbol: z.enum(ALL_AGENT_SYMBOLS),
+    symbol: z.enum(ALL_AGENT_SYMBOLS).optional(),
+    /** What the admin typed, instead of picking a market. */
+    query: z.string().trim().min(2).max(200).optional(),
     mustTrade: z.boolean().default(false),
     tier: tierField,
   })
-  .strict();
+  .strict()
+  .refine((b) => b.symbol || b.query, { message: 'Say what to search for.' });
 const scanSchema = z.object({ mustTrade: z.boolean().default(false), tier: tierField }).strict();
 const autoSchema = z
   .object({ auto: z.boolean(), symbol: z.enum(ALL_AGENT_SYMBOLS).optional(), tier: tierField })
@@ -83,7 +87,11 @@ export function adminAgentRoutes(r) {
     res.json({ plan: await planAgentDay(actor(req), req, tierOf(req)) }),
   );
   r.post('/agent/run', validate({ body: runSchema }), async (req, res) =>
-    res.json({ decision: await runAgent(actor(req), req.body, req) }),
+    res.json(
+      req.body.query
+        ? await searchAgent(actor(req), req.body, req)
+        : { decision: await runAgent(actor(req), req.body, req) },
+    ),
   );
   r.post('/agent/scan', validate({ body: scanSchema }), async (req, res) =>
     res.json({ scan: await scanAgent(actor(req), req.body, req) }),
