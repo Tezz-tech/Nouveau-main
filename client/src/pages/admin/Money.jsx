@@ -214,7 +214,7 @@ export function Fees() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Fee statements"
+        title="Performance fee statements"
         hint="Waiving or adjusting needs a reason, which is written to the audit log and shown to the customer."
       >
         <Button size="sm" variant="secondary" loading={run.isPending} onClick={() => run.mutate()}>

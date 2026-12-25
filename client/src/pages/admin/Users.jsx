@@ -440,7 +440,7 @@ export function UserDetail() {
           ]}
         />
       </Panel>
-      <Panel title="Fee statements">
+      <Panel title="Performance fee statements">
         <DataTable
           rows={data.fees}
           empty="None."

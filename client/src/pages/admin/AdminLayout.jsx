@@ -28,7 +28,7 @@ const GROUPS = [
     [
       ['/admin/subscriptions', 'Subscriptions'],
       ['/admin/payments', 'Payments'],
-      ['/admin/fees', 'Fee statements'],
+      ['/admin/fees', 'Performance fee statements'],
     ],
   ],
   [
