@@ -7,6 +7,7 @@ import PnlBadge from '../../../components/ui/PnlBadge.jsx';
 import {
   Confidence,
   Countdown,
+  EntryTime,
   PredictionNote,
   StatusChip,
 } from '../../../components/app/predictions.jsx';
@@ -115,6 +116,7 @@ export default function Detail() {
                 </dd>
               </div>
             </dl>
+            <EntryTime p={p} />
             <h2 className="mt-5 text-sm uppercase tracking-wider text-ink-400">Why</h2>
             <p className="mt-1 text-sm leading-relaxed text-ink-100">{p.rationale}</p>
           </section>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Info } from '../ui/icons.jsx';
 import PnlBadge from '../ui/PnlBadge.jsx';
+import { entryTime } from '../../lib/entryTime.js';
 
 export const STATUS = {
   pending: ['Waiting for entry', 'plain'],
@@ -71,6 +72,17 @@ export function Countdown({ until, resolved }) {
     <span className="tabular-nums text-ink-400">
       {h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : h ? `${h}h ${m}m` : `${m}m`} left
     </span>
+  );
+}
+
+/** When to look for the entry, or when it happened. */
+export function EntryTime({ p }) {
+  const when = entryTime(p);
+  if (!when) return null;
+  return (
+    <p className="mt-3 text-sm text-ink-400">
+      {when.label}: <span className="text-ink-100">{when.text}</span>
+    </p>
   );
 }
 
@@ -160,6 +172,7 @@ export function PredictionCard({ p, example = false, asOf }) {
             ))}
           </dl>
         )}
+        {!p.locked && <EntryTime p={p} />}
         {example && <p className="mt-4 text-sm text-ink-400">{p.rationale}</p>}
         {example && p.fundamentals && (
           <div className="mt-3 border-t border-navy-700 pt-3">
