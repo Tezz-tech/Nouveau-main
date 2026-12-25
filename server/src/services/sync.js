@@ -33,6 +33,8 @@ export const publicTrade = (t) => ({
   volume: t.volume,
   openTime: t.openTime,
   closeTime: t.closeTime,
+  openPrice: t.openPrice,
+  closePrice: t.closePrice,
   status: t.status,
   profit: t.profit,
   swap: t.swap,

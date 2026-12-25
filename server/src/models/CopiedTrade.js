@@ -32,6 +32,7 @@ const schema = new mongoose.Schema(
 
 schema.index({ tradingAccount: 1, externalId: 1 }, { unique: true });
 schema.index({ subscription: 1, status: 1, feeStatement: 1, closeTime: 1 }); // unbilled trades
-schema.index({ tradingAccount: 1, openTime: -1 }); // activity feeds
+schema.index({ tradingAccount: 1, openTime: -1, _id: -1 }); // account trade history
+schema.index({ user: 1, status: 1, openTime: -1, _id: -1 }); // admin customer trade history
 
 export const CopiedTrade = mongoose.models.CopiedTrade || mongoose.model('CopiedTrade', schema);

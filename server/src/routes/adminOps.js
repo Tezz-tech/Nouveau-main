@@ -45,7 +45,7 @@ import {
   masterSummary,
 } from '../services/adminOps.js';
 import { audit } from '../services/audit.js';
-import { adviseUser, userPositions } from '../services/positions.js';
+import { adviseUser, userPositions, userTradeHistory } from '../services/positions.js';
 import { currentVersions, publishDisclosure } from '../services/disclosures.js';
 
 /** Adds the operations screens' endpoints to the admin router (which already requires 2FA). */
@@ -57,6 +57,19 @@ export function adminOpsRoutes(r) {
     state: z.string().max(30).optional(),
     limit: z.coerce.number().int().min(1).max(200).default(100),
   });
+  const tradeHistoryQuery = z
+    .object({
+      before: z.coerce.date().optional(),
+      beforeId: z
+        .string()
+        .regex(/^[a-f0-9]{24}$/i)
+        .optional(),
+      limit: z.coerce.number().int().min(1).max(100).default(30),
+    })
+    .superRefine((query, ctx) => {
+      if (Boolean(query.before) !== Boolean(query.beforeId))
+        ctx.addIssue({ code: 'custom', message: 'Both cursor fields are required together.' });
+    });
 
   // ----- overview, users -----
   r.get('/overview', async (_req, res) => res.json(await overview()));
@@ -69,6 +82,11 @@ export function adminOpsRoutes(r) {
   // A customer's live positions (refreshed from MetaApi), and the AI's recommendation on them.
   r.get('/users/:id/positions', validate({ params: idParams }), async (req, res) =>
     res.json(await userPositions(req.valid.params.id)),
+  );
+  r.get(
+    '/users/:id/trades',
+    validate({ params: idParams, query: tradeHistoryQuery }),
+    async (req, res) => res.json(await userTradeHistory(req.valid.params.id, req.valid.query)),
   );
   r.post('/users/:id/advice', validate({ params: idParams }), async (req, res) =>
     res.json(await adviseUser(actor(req), req.valid.params.id, req)),

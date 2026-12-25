@@ -53,6 +53,56 @@ async function customerWithTrade() {
 describe('a customer’s open trades, for the admin', () => {
   beforeEach(() => setAi(null));
 
+  it('shows paginated closed trade history only to admins', async () => {
+    const customer = await customerWithTrade();
+    const open = await CopiedTrade.findOne({ user: customer.id, status: 'open' });
+    const base = open.toObject();
+    delete base._id;
+    delete base.createdAt;
+    delete base.updatedAt;
+    const now = Date.now();
+    await CopiedTrade.insertMany(
+      Array.from({ length: 3 }, (_, i) => {
+        const closeTime = new Date(now - i * 60_000);
+        return {
+          ...base,
+          externalId: `closed-${i}`,
+          openTime: new Date(closeTime.getTime() - 3_600_000),
+          closeTime,
+          closePrice: 2010 + i,
+          status: 'closed',
+          net: 500 - i * 100,
+        };
+      }),
+    );
+
+    const boss = await adminSession();
+    const first = await admin(boss.token, 'get', `/users/${customer.id}/trades?limit=2`);
+    expect(first.status).toBe(200);
+    expect(first.body.trades).toHaveLength(2);
+    expect(first.body.trades[0]).toMatchObject({
+      strategy: expect.any(String),
+      account: expect.stringContaining('#'),
+      symbol: 'XAUUSD',
+      closePrice: expect.any(Number),
+    });
+    expect(first.body.next).toBeTruthy();
+
+    const { openTime, id } = first.body.next;
+    const second = await admin(
+      boss.token,
+      'get',
+      `/users/${customer.id}/trades?limit=2&before=${encodeURIComponent(openTime)}&beforeId=${id}`,
+    );
+    expect(second.body.trades).toHaveLength(1);
+    expect(new Set([...first.body.trades, ...second.body.trades].map((t) => t.id)).size).toBe(3);
+
+    expect(
+      (await request(app).get(`/api/admin/users/${customer.id}/trades`).set(bearer(customer.token)))
+        .status,
+    ).toBe(403);
+  });
+
   it('shows the accounts and open positions, and customers cannot call it', async () => {
     const customer = await customerWithTrade();
     const boss = await adminSession();

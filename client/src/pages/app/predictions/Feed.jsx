@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, post } from '../../../lib/api.js';
 import { useSocketEvent } from '../../../lib/socket.js';
@@ -64,10 +64,11 @@ function FeedBody({ status }) {
   });
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v));
   qs.set('limit', '40');
+  const hasFilters = Object.values(f).some(Boolean);
   const refresh = () => qc.invalidateQueries({ queryKey: ['pred', 'list'] });
   useSocketEvent('prediction:new', refresh);
   useSocketEvent('prediction:updated', refresh);
-  const { data } = useQuery({
+  const { data, error, isPending, refetch, isFetching } = useQuery({
     queryKey: ['pred', 'list', qs.toString()],
     queryFn: () => get(`/predictions?${qs}`),
     refetchInterval: 60_000,
@@ -161,11 +162,50 @@ function FeedBody({ status }) {
           </select>
         </label>
       </div>
-      {!data && <p className="text-ink-400">Loading…</p>}
+      {isPending && <p className="text-ink-400">Loading predictions…</p>}
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-loss/40 p-4"
+        >
+          <p className="text-sm text-loss">
+            {data
+              ? 'We could not refresh predictions. Showing the latest results we have.'
+              : 'Predictions could not be loaded. Please try again.'}
+          </p>
+          <Button size="sm" variant="secondary" loading={isFetching} onClick={() => refetch()}>
+            Try again
+          </Button>
+        </div>
+      )}
       {data && !data.items.length && (
-        <p className="rounded-lg border border-dashed border-navy-700 p-6 text-sm text-ink-400">
-          No predictions match. New ones appear here the moment they are published.
-        </p>
+        <div className="rounded-lg border border-dashed border-navy-700 p-6 text-sm text-ink-400">
+          {hasFilters ? (
+            <div className="space-y-3">
+              <p>No predictions match these filters.</p>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() =>
+                  setF({
+                    symbol: '',
+                    timeframe: '',
+                    status: '',
+                    minConfidence: '',
+                    open: '',
+                  })
+                }
+              >
+                Clear filters
+              </Button>
+            </div>
+          ) : (
+            <p>
+              No predictions have been published yet. Predictions are free to view; new calls appear
+              here when an active bot publishes them.
+            </p>
+          )}
+        </div>
       )}
       <ul className="space-y-3">
         {data?.items.map((p) => (
@@ -177,14 +217,25 @@ function FeedBody({ status }) {
 }
 
 export default function Feed() {
-  const { data, error } = useQuery({
+  const { data, error, refetch, isFetching } = useQuery({
     queryKey: ['pred', 'status'],
     queryFn: () => get('/predictions/status'),
     retry: false,
   });
-  // Not in Pro mode, or switched off here: the feature is simply not there.
-  if (error?.status === 404) return <Navigate to="/app" replace />;
-  if (error) return <p className="text-loss">{error.message}</p>;
+  if (error)
+    return (
+      <div role="alert" className="mx-auto max-w-xl space-y-3 rounded-lg border border-loss/40 p-5">
+        <h1 className="text-xl text-ink-100">Predictions are unavailable</h1>
+        <p className="text-sm text-ink-400">
+          {error.status === 404
+            ? 'Predictions are temporarily unavailable. Please try again later.'
+            : 'We could not load predictions. Please try again.'}
+        </p>
+        <Button size="sm" loading={isFetching} onClick={() => refetch()}>
+          Try again
+        </Button>
+      </div>
+    );
   if (!data) return <p className="text-ink-400">Loading…</p>;
   if (data.disclaimer.accepted !== data.disclaimer.current)
     return <DisclaimerGate version={data.disclaimer.current} />;

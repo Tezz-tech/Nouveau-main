@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, post, del } from '../../lib/api.js';
 import { useSocketEvent } from '../../lib/socket.js';
 import Button from '../../components/ui/Button.jsx';
@@ -42,6 +42,10 @@ function TradeLine({ t, currency }) {
           <span className="text-ink-400"> · {t.volume} lots</span>
         </p>
         <p className="text-xs text-ink-400">{when}</p>
+        <p className="text-xs text-ink-400">
+          Opened at {t.openPrice ?? '—'}
+          {t.status === 'closed' && ` · closed at ${t.closePrice ?? '—'}`}
+        </p>
       </div>
       {t.status === 'open' ? (
         <StatusPill tone="pending">Open</StatusPill>
@@ -54,36 +58,70 @@ function TradeLine({ t, currency }) {
 
 function Trades({ accountId, currency }) {
   const qc = useQueryClient();
-  const key = ['trades', accountId];
-  const { data } = useQuery({
+  const key = ['trade-history', accountId];
+  const history = useInfiniteQuery({
     queryKey: key,
-    queryFn: () => get(`/accounts/${accountId}/trades?limit=30`).then((d) => d.trades),
+    initialPageParam: null,
+    queryFn: ({ pageParam }) => {
+      const cursor = pageParam
+        ? `&before=${encodeURIComponent(pageParam.openTime)}&beforeId=${pageParam.id}`
+        : '';
+      return get(`/accounts/${accountId}/trades?limit=30${cursor}`);
+    },
+    getNextPageParam: (last) => last.next ?? undefined,
   });
+  const trades = history.data?.pages.flatMap((page) => page.trades) ?? [];
   // Live: merge each pushed trade into the list the moment it happens.
   const merge = useCallback(
     (t) =>
-      qc.setQueryData(key, (old = []) =>
-        [t, ...old.filter((x) => x.id !== t.id)].sort(
-          (a, b) => new Date(b.openTime) - new Date(a.openTime),
-        ),
-      ),
+      qc.setQueryData(key, (old) => {
+        if (!old?.pages.length) return old;
+        const pages = old.pages.map((page) => ({
+          ...page,
+          trades: page.trades.filter((x) => x.id !== t.id),
+        }));
+        pages[0] = {
+          ...pages[0],
+          trades: [t, ...pages[0].trades].sort(
+            (a, b) => new Date(b.openTime) - new Date(a.openTime),
+          ),
+        };
+        return { ...old, pages };
+      }),
     [qc, accountId], // eslint-disable-line react-hooks/exhaustive-deps
   );
   useSocketEvent('trade:opened', merge);
   useSocketEvent('trade:closed', merge);
   return (
     <section className="rounded-xl border border-navy-700 bg-navy-900 p-6">
-      <h2 className="font-display text-xl text-ink-100">What happened</h2>
-      {data?.length ? (
+      <h2 className="font-display text-xl text-ink-100">Trade history</h2>
+      {history.error && (
+        <p role="alert" className="mt-3 text-sm text-loss">
+          {history.error.message}
+        </p>
+      )}
+      {history.isPending && <p className="mt-3 text-sm text-ink-400">Loading trade history…</p>}
+      {trades.length ? (
         <ul className="mt-3">
-          {data.map((t) => (
+          {trades.map((t) => (
             <TradeLine key={t.id} t={t} currency={currency} />
           ))}
         </ul>
-      ) : (
+      ) : !history.isPending && !history.error ? (
         <p className="mt-3 text-sm text-ink-400">
-          No trades yet. They appear here the moment a strategy places one.
+          No trades yet. Trades will appear here as they are copied to your account.
         </p>
+      ) : null}
+      {history.hasNextPage && (
+        <Button
+          className="mt-4"
+          size="sm"
+          variant="secondary"
+          loading={history.isFetchingNextPage}
+          onClick={() => history.fetchNextPage()}
+        >
+          Show older trades
+        </Button>
       )}
     </section>
   );

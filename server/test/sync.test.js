@@ -126,6 +126,45 @@ describe('copied trade sync', () => {
     ).toBe(404);
   });
 
+  it('paginates a customer account trade history without skipping timestamp ties', async () => {
+    const { s, account, sub } = await setup();
+    const now = Date.now();
+    await CopiedTrade.insertMany(
+      Array.from({ length: 31 }, (_, i) => ({
+        tradingAccount: account._id,
+        user: s.id,
+        strategy: sub.subscription.strategy,
+        subscription: sub.subscription.id,
+        externalId: `history-${i}`,
+        symbol: 'XAUUSD',
+        side: 'buy',
+        volume: 0.1,
+        openTime: new Date(now - Math.floor(i / 2) * 60_000),
+        closeTime: new Date(now - Math.floor(i / 2) * 60_000 + 30_000),
+        openPrice: 2000,
+        closePrice: 2010,
+        status: 'closed',
+        net: 100,
+        currency: 'USD',
+      })),
+    );
+    const first = await request(app)
+      .get(`/api/accounts/${account._id}/trades?limit=30`)
+      .set(bearer(s.token));
+    expect(first.status).toBe(200);
+    expect(first.body.trades).toHaveLength(30);
+    expect(first.body.trades[0]).toMatchObject({ openPrice: 2000, closePrice: 2010 });
+
+    const { openTime, id } = first.body.next;
+    const second = await request(app)
+      .get(
+        `/api/accounts/${account._id}/trades?limit=30&before=${encodeURIComponent(openTime)}&beforeId=${id}`,
+      )
+      .set(bearer(s.token));
+    expect(second.body.trades).toHaveLength(1);
+    expect(new Set([...first.body.trades, ...second.body.trades].map((t) => t.id)).size).toBe(31);
+  });
+
   it('one failing account does not stop the others', async () => {
     const { strategy } = await createWorld();
     const users = [await sessionFor(), await sessionFor()];

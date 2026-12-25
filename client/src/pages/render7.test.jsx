@@ -146,6 +146,15 @@ describe('predictions (Pro)', () => {
     expect(html).not.toContain('Pay by card');
   });
 
+  it('explains that an empty free feed needs an active publisher', () => {
+    const html = render(<Feed />, {
+      [K('pred', 'status')]: status(),
+      [K('pred', 'list', 'limit=40')]: { access: 'full', items: [] },
+    });
+    expect(html).toContain('No predictions have been published yet');
+    expect(html).toContain('when an active bot publishes them');
+  });
+
   it('the detail page shows levels, the reason and a settled result', () => {
     const html = render(
       <Detail />,

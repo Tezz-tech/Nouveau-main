@@ -25,6 +25,47 @@ const row = (t) => ({
   currency: t.currency,
 });
 
+/** A customer's closed copied trades for the admin's customer detail page. */
+export async function userTradeHistory(userId, { before, beforeId, limit = 30 } = {}) {
+  const user = await User.findById(userId).select('_id');
+  if (!user) throw new AppError(404, 'not_found', 'User not found.');
+
+  const rows = await CopiedTrade.find({
+    user: userId,
+    status: 'closed',
+    ...(before
+      ? {
+          $or: [{ openTime: { $lt: before } }, { openTime: before, _id: { $lt: beforeId } }],
+        }
+      : {}),
+  })
+    .sort({ openTime: -1, _id: -1 })
+    .limit(limit + 1)
+    .populate('strategy', 'name')
+    .populate('tradingAccount', 'platform login');
+  const page = rows.slice(0, limit);
+  return {
+    trades: page.map((t) => ({
+      id: String(t._id),
+      strategy: t.strategy?.name ?? 'Strategy',
+      account: t.tradingAccount
+        ? `${t.tradingAccount.platform.toUpperCase()} #${t.tradingAccount.login}`
+        : 'Removed account',
+      symbol: t.symbol,
+      side: t.side,
+      volume: t.volume,
+      openTime: t.openTime,
+      closeTime: t.closeTime,
+      openPrice: t.openPrice,
+      closePrice: t.closePrice,
+      net: t.net,
+      currency: t.currency,
+    })),
+    next:
+      rows.length > limit ? { openTime: page.at(-1).openTime, id: String(page.at(-1)._id) } : null,
+  };
+}
+
 /**
  * One customer's broker accounts and positions, freshly read from MetaApi where the account is
  * linked (balance and equity, then a trade sync), and otherwise from what we stored last. A failed

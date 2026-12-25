@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, post, setImpersonation } from '../../lib/api.js';
 import { formatMoney } from '../../lib/format.js';
 import Button from '../../components/ui/Button.jsx';
@@ -219,6 +219,69 @@ function Positions({ id }) {
   );
 }
 
+function TradeHistory({ id }) {
+  const history = useInfiniteQuery({
+    queryKey: ['admin', 'user', id, 'trades'],
+    initialPageParam: null,
+    queryFn: ({ pageParam }) => {
+      const cursor = pageParam
+        ? `&before=${encodeURIComponent(pageParam.openTime)}&beforeId=${pageParam.id}`
+        : '';
+      return get(`/admin/users/${id}/trades?limit=30${cursor}`);
+    },
+    getNextPageParam: (last) => last.next ?? undefined,
+  });
+  const rows = history.data?.pages.flatMap((page) => page.trades) ?? [];
+  return (
+    <Panel title="Trade history">
+      {history.error && (
+        <p role="alert" className="mb-3 text-sm text-loss">
+          {history.error.message}
+        </p>
+      )}
+      {history.isLoading && <p className="mb-3 text-sm text-ink-400">Loading trade history…</p>}
+      {history.data && (
+        <DataTable
+          rows={rows}
+          empty="No closed copied trades yet."
+          columns={[
+            { key: 'closeTime', label: 'Closed', render: (t) => when(t.closeTime) },
+            { key: 'strategy', label: 'Strategy' },
+            { key: 'account', label: 'Account' },
+            {
+              key: 'symbol',
+              label: 'Trade',
+              render: (t) => `${t.side.toUpperCase()} ${t.symbol} · ${t.volume} lots`,
+            },
+            {
+              key: 'prices',
+              label: 'Open / close',
+              render: (t) => `${t.openPrice ?? '—'} / ${t.closePrice ?? '—'}`,
+            },
+            {
+              key: 'net',
+              label: 'Net',
+              align: 'right',
+              render: (t) => formatMoney(t.net, t.currency, { signed: true }),
+            },
+          ]}
+        />
+      )}
+      {history.hasNextPage && (
+        <Button
+          className="mt-4"
+          size="sm"
+          variant="secondary"
+          loading={history.isFetchingNextPage}
+          onClick={() => history.fetchNextPage()}
+        >
+          Show older trades
+        </Button>
+      )}
+    </Panel>
+  );
+}
+
 export function UserDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -338,6 +401,7 @@ export function UserDetail() {
         />
       </Panel>
       {u.role === 'user' && <Positions id={id} />}
+      {u.role === 'user' && <TradeHistory id={id} />}
       <Panel title="Subscriptions">
         <DataTable
           rows={data.subscriptions}

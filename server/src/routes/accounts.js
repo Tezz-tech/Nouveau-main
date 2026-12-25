@@ -15,10 +15,19 @@ import {
 } from '../services/accounts.js';
 import { publicTrade } from '../services/sync.js';
 
-const tradesQuery = z.object({
-  limit: z.coerce.number().int().min(1).max(100).default(30),
-  before: z.coerce.date().optional(),
-});
+const tradesQuery = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(100).default(30),
+    before: z.coerce.date().optional(),
+    beforeId: z
+      .string()
+      .regex(/^[a-f0-9]{24}$/i)
+      .optional(),
+  })
+  .superRefine((query, ctx) => {
+    if (Boolean(query.before) !== Boolean(query.beforeId))
+      ctx.addIssue({ code: 'custom', message: 'Both cursor fields are required together.' });
+  });
 const equityQuery = z.object({ range: z.enum(['7d', '30d', '90d', 'all']).default('30d') });
 
 /** @param {{sensitive: import('express').RequestHandler}} limiters */
@@ -71,14 +80,25 @@ export function accountsRouter(limiters) {
 
   r.get('/:id/trades', validate({ params: idParams, query: tradesQuery }), async (req, res) => {
     const account = await getOwnedAccount(owner(req), req.valid.params.id);
-    const { limit, before } = req.valid.query;
+    const { limit, before, beforeId } = req.valid.query;
     const trades = await CopiedTrade.find({
       tradingAccount: account._id,
-      ...(before ? { openTime: { $lt: before } } : {}),
+      ...(before
+        ? {
+            $or: [{ openTime: { $lt: before } }, { openTime: before, _id: { $lt: beforeId } }],
+          }
+        : {}),
     })
-      .sort({ openTime: -1 })
-      .limit(limit);
-    res.json({ trades: trades.map(publicTrade) });
+      .sort({ openTime: -1, _id: -1 })
+      .limit(limit + 1);
+    const page = trades.slice(0, limit);
+    res.json({
+      trades: page.map(publicTrade),
+      next:
+        trades.length > limit
+          ? { openTime: page.at(-1).openTime, id: String(page.at(-1)._id) }
+          : null,
+    });
   });
 
   r.get('/:id/equity', validate({ params: idParams, query: equityQuery }), async (req, res) => {
