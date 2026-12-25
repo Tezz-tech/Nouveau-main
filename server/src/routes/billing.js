@@ -10,6 +10,8 @@ import { User } from '../models/User.js';
 import { getMockPayments } from '../integrations/payments/index.js';
 import {
   startCheckout,
+  startConnectionCheckout,
+  connectionFee,
   verifyPayment,
   publicPayment,
   listMethods,
@@ -53,6 +55,13 @@ export function billingRouter(limiters) {
       res.status(201).json({ payment: await publicPayment(payment) });
     },
   );
+
+  r.get('/connection-fee', async (req, res) => res.json(await connectionFee(req.user.id)));
+  r.post('/connection-fee', limiters.sensitive, requireVerifiedEmail, async (req, res) => {
+    const user = await User.findById(req.user.id).select('email');
+    const payment = await startConnectionCheckout(user, req);
+    res.status(201).json({ payment: await publicPayment(payment) });
+  });
 
   r.get('/payments/:id', validate({ params: idParams }), async (req, res) => {
     const p = await Payment.findOne({ _id: req.valid.params.id, user: req.user.id });

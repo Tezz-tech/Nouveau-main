@@ -19,7 +19,7 @@ const schema = new mongoose.Schema(
     provider: { type: String, enum: PAYMENT_PROVIDERS, required: true },
     purpose: {
       type: String,
-      enum: ['subscription', 'performance_fee', 'predictions'],
+      enum: ['subscription', 'performance_fee', 'predictions', 'connection'],
       default: 'subscription',
     },
     kind: { type: String, enum: PAYMENT_KINDS, default: 'initial' },

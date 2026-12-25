@@ -78,11 +78,13 @@ export default function BillingReturn() {
           <Celebrate />
           <h1 className="text-3xl text-ink-100">You&apos;re all set</h1>
           <p className="text-ink-400">
-            {payment.purpose === 'performance_fee'
-              ? 'Payment received. Your performance fee is settled.'
-              : payment.purpose === 'predictions'
-                ? 'Payment received. Live predictions are on for 30 days.'
-                : 'Payment received. Your strategy is starting on your account.'}
+            {payment.purpose === 'connection'
+              ? 'Payment received. You can now connect your broker account.'
+              : payment.purpose === 'performance_fee'
+                ? 'Payment received. Your performance fee is settled.'
+                : payment.purpose === 'predictions'
+                  ? 'Payment received. Live predictions are on for 30 days.'
+                  : 'Payment received. Your strategy is starting on your account.'}
           </p>
           <Link
             to={
@@ -94,11 +96,13 @@ export default function BillingReturn() {
             }
           >
             <Button>
-              {payment.purpose === 'performance_fee'
-                ? 'Back to billing'
-                : payment.purpose === 'predictions'
-                  ? 'See predictions'
-                  : 'Go to my accounts'}
+              {payment.purpose === 'connection'
+                ? 'Connect my account'
+                : payment.purpose === 'performance_fee'
+                  ? 'Back to billing'
+                  : payment.purpose === 'predictions'
+                    ? 'See predictions'
+                    : 'Go to my accounts'}
             </Button>
           </Link>
         </>
@@ -127,6 +131,11 @@ export default function BillingReturn() {
             Nothing was charged. You can try again with the same or another card, or pay with
             crypto.
           </p>
+          {payment.purpose === 'connection' && (
+            <Link to="/app/accounts">
+              <Button>Try again</Button>
+            </Link>
+          )}
           {payment.purpose === 'predictions' && (
             <Link to="/app/predictions">
               <Button>Try again</Button>

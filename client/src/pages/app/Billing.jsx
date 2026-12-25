@@ -300,9 +300,11 @@ export default function Billing() {
                   <tr key={p.id} className="border-t border-navy-700">
                     <td className="py-3 pr-4 text-ink-100">{day(p.paidAt ?? p.createdAt)}</td>
                     <td className="pr-4 text-ink-400">
-                      {p.kind === 'fee'
-                        ? 'Performance fee'
-                        : `${p.kind === 'initial' ? 'Start' : 'Renewal'} (${p.plan})`}
+                      {p.purpose === 'connection'
+                        ? 'Account connection fee'
+                        : p.kind === 'fee'
+                          ? 'Performance fee'
+                          : `${p.kind === 'initial' ? 'Start' : 'Renewal'} (${p.plan})`}
                     </td>
                     <td className="pr-4 text-ink-400">
                       {p.provider === 'paystack' ? 'Card' : 'Crypto'}

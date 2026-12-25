@@ -63,6 +63,9 @@ const userSchema = new mongoose.Schema(
       planExpiresAt: Date,
     },
 
+    /** When the one-time account connection fee was paid. */
+    connectionFeePaidAt: Date,
+
     kycStatus: { type: String, enum: ['none', 'pending', 'verified', 'rejected'], default: 'none' },
     referralCode: { type: String, unique: true, sparse: true },
     referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },

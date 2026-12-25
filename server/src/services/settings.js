@@ -6,6 +6,8 @@ import { audit } from './audit.js';
 export const DEFAULTS = {
   /** Naira per US dollar, set by hand. Every NGN payment stores the rate it used. */
   usdNgnRate: env.DEFAULT_USD_NGN_RATE,
+  /** Charged once per customer before their first broker account is connected. 0 means free. */
+  connectionFeeUsdCents: 1000,
   /** Days a failed renewal stays past due before copying is paused. */
   graceDays: 3,
   /** Start renewing this many days before the period ends. */

@@ -25,6 +25,7 @@ import { Bot, BotEvent, BotNonce } from '../../src/models/Bot.js';
 import { Prediction, Watchlist } from '../../src/models/Prediction.js';
 import { KycSubmission } from '../../src/models/KycSubmission.js';
 import { setPayments } from '../../src/integrations/payments/index.js';
+import { User } from '../../src/models/User.js';
 
 export const bearer = (t) => ({ Authorization: `Bearer ${t}` });
 
@@ -95,6 +96,8 @@ export const uniqueLogin = () => String(500000 + ++seq);
 
 /** Link an account through the real API and wait for the background job to finish. */
 export async function linkAccount(session, overrides = {}) {
+  // These tests are about linking, not about the one-time fee (connection-fee.test.js covers it).
+  await User.updateOne({ _id: session.id }, { connectionFeePaidAt: new Date() });
   const res = await request(app)
     .post('/api/accounts')
     .set(bearer(session.token))

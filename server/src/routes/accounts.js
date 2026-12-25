@@ -14,6 +14,8 @@ import {
   publicAccount,
 } from '../services/accounts.js';
 import { publicTrade } from '../services/sync.js';
+import { connectionFee } from '../services/billing.js';
+import { AppError } from '../lib/errors.js';
 
 const tradesQuery = z
   .object({
@@ -50,6 +52,14 @@ export function accountsRouter(limiters) {
     requireVerifiedEmail,
     validate({ body: linkAccountSchema }),
     async (req, res) => {
+      const fee = await connectionFee(req.user.id);
+      if (fee.due)
+        throw new AppError(
+          402,
+          'connection_fee_required',
+          'Pay the one-time connection fee before connecting an account.',
+          { usdCents: fee.usdCents },
+        );
       const { account, jobId } = await startLinking(owner(req), req.body, req);
       res.status(202).json({ account: publicAccount(account), jobId });
     },

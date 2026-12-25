@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, post } from '../../lib/api.js';
 import { useSocketEvent } from '../../lib/socket.js';
 import Button from '../ui/Button.jsx';
+import ConnectionFee from './ConnectionFee.jsx';
 import { formatMoney } from '../../lib/format.js';
 import { usePublicSettings } from '../../lib/policy.js';
 
@@ -162,6 +163,11 @@ export function LinkAccountForm() {
   const qc = useQueryClient();
   const [accountId, setAccountId] = useState(null);
   const broker = usePublicSettings().data?.recommendedBroker;
+  const fee = useQuery({
+    queryKey: ['connection-fee'],
+    queryFn: () => get('/billing/connection-fee'),
+  }).data;
+  const [askFee, setAskFee] = useState(false);
   const link = useMutation({
     mutationFn: (body) => post('/accounts', body),
     onSuccess: (d) => {
@@ -204,6 +210,7 @@ export function LinkAccountForm() {
           className="mt-5 grid gap-4 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
+            if (fee?.due) return setAskFee(true);
             const f = new FormData(e.currentTarget);
             link.mutate({
               platform: f.get('platform'),
@@ -244,6 +251,7 @@ export function LinkAccountForm() {
           </div>
         </form>
       )}
+      {askFee && <ConnectionFee fee={fee} onClose={() => setAskFee(false)} />}
       {accountId && <LinkProgress accountId={accountId} />}
     </section>
   );

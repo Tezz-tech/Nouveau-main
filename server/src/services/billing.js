@@ -13,6 +13,7 @@ import { WebhookEvent } from '../models/WebhookEvent.js';
 import { Subscription } from '../models/Subscription.js';
 import { Strategy } from '../models/Strategy.js';
 import { User } from '../models/User.js';
+import { TradingAccount } from '../models/TradingAccount.js';
 import { emitToUser } from '../realtime/index.js';
 import { audit } from './audit.js';
 import { notify } from './notify.js';
@@ -167,6 +168,51 @@ export async function startCheckout(user, { subscriptionId, provider, payCurrenc
     expiresAt: new Date(now.getTime() + settings.paymentWindowMinutes * MIN),
   });
   return openCheckout(payment, user, { payCurrency }, settings, req);
+}
+
+/**
+ * The one-time fee for connecting a broker account. Nothing is due once it is paid, or for a
+ * customer who had linked an account before the fee existed.
+ */
+export async function connectionFee(userId) {
+  const [user, settings, linkedBefore] = await Promise.all([
+    User.findById(userId).select('connectionFeePaidAt'),
+    getSettings(),
+    TradingAccount.exists({ user: userId }),
+  ]);
+  const usdCents = settings.connectionFeeUsdCents;
+  return {
+    due: usdCents > 0 && !user?.connectionFeePaidAt && !linkedBefore,
+    usdCents,
+    usdNgnRate: settings.usdNgnRate,
+  };
+}
+
+/** Card checkout for that fee. A still-open checkout is reused, so it is never charged twice. */
+export async function startConnectionCheckout(user, req) {
+  const fee = await connectionFee(user._id);
+  if (!fee.due)
+    throw new AppError(409, 'not_payable', 'You do not need to pay the connection fee.');
+  const now = new Date();
+  const existing = await Payment.findOne({
+    user: user._id,
+    purpose: 'connection',
+    status: { $in: OPEN },
+    expiresAt: { $gt: now },
+  });
+  if (existing?.checkoutUrl) return existing;
+  const settings = await getSettings();
+  const payment = await Payment.create({
+    user: user._id,
+    provider: 'paystack',
+    purpose: 'connection',
+    kind: 'initial',
+    usdCents: fee.usdCents,
+    ...chargeFor('paystack', fee.usdCents, fee.usdNgnRate),
+    reference: newReference(),
+    expiresAt: new Date(now.getTime() + settings.paymentWindowMinutes * MIN),
+  });
+  return openCheckout(payment, user, {}, settings, req);
 }
 
 /** Ask the provider for a checkout. On failure the payment is marked failed and the user told why. */
@@ -367,6 +413,19 @@ async function fulfil(payment, result) {
     // Loaded here, not at the top, because the fee service itself imports this file.
     const { fulfilFeePayment } = await import('./fees.js');
     await fulfilFeePayment(payment);
+    push(await Payment.findById(payment._id));
+    return;
+  }
+
+  if (payment.purpose === 'connection') {
+    await User.updateOne({ _id: payment.user }, { connectionFeePaidAt: new Date() });
+    await notify(payment.user, {
+      type: 'payment.succeeded',
+      title: 'Connection fee paid',
+      body: 'You can now connect your broker account from Accounts.',
+      data: { paymentId: String(payment._id) },
+      email: true,
+    });
     push(await Payment.findById(payment._id));
     return;
   }
