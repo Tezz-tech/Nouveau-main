@@ -1,5 +1,6 @@
 import { AppError } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
+import { AgentTrade } from '../models/AgentTrade.js';
 import { CopiedTrade } from '../models/CopiedTrade.js';
 import { TradingAccount } from '../models/TradingAccount.js';
 import { User } from '../models/User.js';
@@ -63,6 +64,58 @@ export async function userTradeHistory(userId, { before, beforeId, limit = 30 } 
     })),
     next:
       rows.length > limit ? { openTime: page.at(-1).openTime, id: String(page.at(-1)._id) } : null,
+  };
+}
+
+/**
+ * Every closed trade on the platform, newest first: the customers' copied trades, or the AI agent's
+ * own demo trades. The cursor is the last row's close time and id.
+ */
+export async function tradeHistory({ source = 'customers', before, beforeId, limit = 50 } = {}) {
+  const agent = source === 'agent';
+  const Model = agent ? AgentTrade : CopiedTrade;
+  const time = agent ? 'closedAt' : 'closeTime';
+  const query = Model.find({
+    status: 'closed',
+    ...(before
+      ? { $or: [{ [time]: { $lt: before } }, { [time]: before, _id: { $lt: beforeId } }] }
+      : {}),
+  })
+    .sort({ [time]: -1, _id: -1 })
+    .limit(limit + 1);
+  if (!agent)
+    query
+      .populate('user', 'name email')
+      .populate('strategy', 'name')
+      .populate('tradingAccount', 'platform login');
+  const rows = await query;
+  const page = rows.slice(0, limit);
+  const last = page.at(-1);
+  return {
+    trades: page.map((t) => ({
+      id: String(t._id),
+      symbol: t.symbol,
+      side: t.side,
+      volume: agent ? t.lots : t.volume,
+      openPrice: t.openPrice,
+      closePrice: t.closePrice,
+      openTime: agent ? t.openedAt : t.openTime,
+      closeTime: t[time],
+      net: agent ? t.profit : t.net,
+      // The agent's money is in major units (dollars); customers' trades are stored in cents.
+      currency: agent ? 'USD' : t.currency,
+      ...(agent
+        ? { tier: t.tier }
+        : {
+            userId: t.user ? String(t.user._id) : null,
+            customer: t.user?.name || t.user?.email || 'Removed customer',
+            strategy: t.strategy?.name ?? 'Strategy',
+            account: t.tradingAccount
+              ? `${t.tradingAccount.platform.toUpperCase()} #${t.tradingAccount.login}`
+              : 'Removed account',
+          }),
+    })),
+    next: rows.length > limit ? { closeTime: last[time], id: String(last._id) } : null,
   };
 }
 

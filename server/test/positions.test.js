@@ -10,6 +10,7 @@ import {
   bearer,
 } from './helpers/trading.js';
 import { usePredictionsEnv } from './helpers/phase7.js';
+import { AgentTrade } from '../src/models/AgentTrade.js';
 import { CopiedTrade } from '../src/models/CopiedTrade.js';
 import { AiCall } from '../src/models/BotEngine.js';
 import { AuditLog } from '../src/models/AuditLog.js';
@@ -101,6 +102,47 @@ describe('a customer’s open trades, for the admin', () => {
       (await request(app).get(`/api/admin/users/${customer.id}/trades`).set(bearer(customer.token)))
         .status,
     ).toBe(403);
+  });
+
+  it('lists every closed trade for the admin, customers and AI agent apart', async () => {
+    const customer = await customerWithTrade();
+    await CopiedTrade.updateOne(
+      { user: customer.id },
+      { status: 'closed', closeTime: new Date(), closePrice: 1990 },
+    );
+    await AgentTrade.create({
+      symbol: 'EURUSD',
+      side: 'sell',
+      status: 'closed',
+      lots: 0.2,
+      closedAt: new Date(),
+      profit: 12.5,
+    });
+    const boss = await adminSession();
+    const copied = await admin(boss.token, 'get', '/trades');
+    expect(copied.body.trades).toHaveLength(1);
+    expect(copied.body.trades[0]).toMatchObject({
+      userId: customer.id,
+      symbol: 'XAUUSD',
+      net: -2500,
+    });
+    const own = await admin(boss.token, 'get', '/trades?source=agent');
+    expect(own.body.trades).toMatchObject([{ symbol: 'EURUSD', volume: 0.2, net: 12.5 }]);
+    expect((await admin(customer.token, 'get', '/trades')).status).toBe(403);
+  });
+
+  it("gives a customer their own closed trades and nobody else's", async () => {
+    const customer = await customerWithTrade();
+    await CopiedTrade.updateOne(
+      { user: customer.id },
+      { status: 'closed', closeTime: new Date(), closePrice: 1990 },
+    );
+    const mine = await request(app).get('/api/me/trades').set(bearer(customer.token));
+    expect(mine.body.trades).toMatchObject([{ symbol: 'XAUUSD', net: -2500 }]);
+    const other = await sessionFor();
+    const theirs = await request(app).get('/api/me/trades').set(bearer(other.token));
+    expect(theirs.body.trades).toEqual([]);
+    expect((await request(app).get('/api/me/trades')).status).toBe(401);
   });
 
   it('shows the accounts and open positions, and customers cannot call it', async () => {

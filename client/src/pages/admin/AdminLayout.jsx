@@ -26,6 +26,7 @@ const GROUPS = [
   [
     'Finances',
     [
+      ['/admin/trades', 'Trading history'],
       ['/admin/subscriptions', 'Subscriptions'],
       ['/admin/payments', 'Payments'],
       ['/admin/fees', 'Performance fee statements'],

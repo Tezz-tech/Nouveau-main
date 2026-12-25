@@ -45,5 +45,6 @@ const schema = new mongoose.Schema(
   { timestamps: true },
 );
 schema.index({ status: 1, createdAt: -1 });
+schema.index({ status: 1, closedAt: -1, _id: -1 }); // admin trading history
 
 export const AgentTrade = mongoose.models.AgentTrade || mongoose.model('AgentTrade', schema);

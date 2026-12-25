@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { Router } from 'express';
 import {
   onboardingPatchSchema,
@@ -26,6 +27,20 @@ import {
   getReferrals,
   deleteAccount,
 } from '../services/me.js';
+import { userTradeHistory } from '../services/positions.js';
+
+const historyQuery = z
+  .object({
+    before: z.coerce.date().optional(),
+    beforeId: z
+      .string()
+      .regex(/^[a-f0-9]{24}$/i)
+      .optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(30),
+  })
+  .refine((q) => Boolean(q.before) === Boolean(q.beforeId), {
+    message: 'Both cursor fields are required together.',
+  });
 
 /** The signed-in person: profile, setup, dashboard data, referrals and closing the account. */
 /** @param {{sensitive: import('express').RequestHandler}} limiters */
@@ -59,6 +74,11 @@ export function meRouter(limiters) {
   r.get('/activity', validate({ query: activityQuerySchema }), async (req, res) => {
     res.json(await getActivity(await load(req), req.valid.query));
   });
+  // The customer's own closed trades, newest first. The user id comes from the session only.
+  r.get('/trades', validate({ query: historyQuery }), async (req, res) =>
+    res.json(await userTradeHistory(req.user.id, req.valid.query)),
+  );
+
   r.get('/analytics', async (req, res) => {
     res.json({ strategies: await getAnalytics(await load(req)) });
   });

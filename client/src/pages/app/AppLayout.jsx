@@ -16,6 +16,7 @@ const NAV = {
     ['/app', 'Home', true],
     ['/app/strategies', 'Strategies'],
     ['/app/activity', 'Activity'],
+    ['/app/history', 'History'],
     ['/app/learn', 'Learn'],
     ['/app/me', 'Me'],
   ],
@@ -24,6 +25,7 @@ const NAV = {
     ['/app/predictions', 'Predictions'],
     ['/app/strategies', 'Strategies'],
     ['/app/activity', 'Activity'],
+    ['/app/history', 'History'],
     ['/app/me', 'Me'],
   ],
 };

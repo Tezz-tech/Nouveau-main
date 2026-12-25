@@ -66,6 +66,7 @@ export const routes = [
       { path: 'strategies', ...lazyRoute(() => import('./pages/app/AppStrategies.jsx')) },
       { path: 'strategies/:slug', ...lazyRoute(() => import('./pages/app/AppStrategyDetail.jsx')) },
       { path: 'subscriptions', ...lazyRoute(() => import('./pages/app/Subscriptions.jsx')) },
+      { path: 'history', ...lazyRoute(() => import('./pages/app/History.jsx')) },
       { path: 'activity', ...lazyRoute(() => import('./pages/app/Activity.jsx')) },
       // Analytics is now part of Activity; old links and bookmarks still arrive.
       { path: 'analytics', element: <Navigate to="/app/activity" replace /> },
@@ -160,6 +161,7 @@ export const routes = [
           (m) => m.Strategies,
         ),
       },
+      { path: 'trades', ...lazyRoute(() => import('./pages/admin/Trades.jsx')) },
       { path: 'bots', ...lazyRoute(() => import('./pages/admin/Bots.jsx')) },
       { path: 'predictions', ...lazyRoute(() => import('./pages/admin/PredictionsAdmin.jsx')) },
       { path: 'studio', ...lazyRoute(() => import('./pages/admin/Studio.jsx')) },

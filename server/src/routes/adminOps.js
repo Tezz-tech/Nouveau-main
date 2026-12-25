@@ -45,7 +45,12 @@ import {
   masterSummary,
 } from '../services/adminOps.js';
 import { audit } from '../services/audit.js';
-import { adviseUser, userPositions, userTradeHistory } from '../services/positions.js';
+import {
+  adviseUser,
+  userPositions,
+  userTradeHistory,
+  tradeHistory,
+} from '../services/positions.js';
 import { currentVersions, publishDisclosure } from '../services/disclosures.js';
 
 /** Adds the operations screens' endpoints to the admin router (which already requires 2FA). */
@@ -70,6 +75,26 @@ export function adminOpsRoutes(r) {
       if (Boolean(query.before) !== Boolean(query.beforeId))
         ctx.addIssue({ code: 'custom', message: 'Both cursor fields are required together.' });
     });
+
+  r.get(
+    '/trades',
+    validate({
+      query: z
+        .object({
+          source: z.enum(['customers', 'agent']).default('customers'),
+          before: z.coerce.date().optional(),
+          beforeId: z
+            .string()
+            .regex(/^[a-f0-9]{24}$/i)
+            .optional(),
+          limit: z.coerce.number().int().min(1).max(100).default(50),
+        })
+        .refine((q) => Boolean(q.before) === Boolean(q.beforeId), {
+          message: 'Both cursor fields are required together.',
+        }),
+    }),
+    async (req, res) => res.json(await tradeHistory(req.valid.query)),
+  );
 
   // ----- overview, users -----
   r.get('/overview', async (_req, res) => res.json(await overview()));
