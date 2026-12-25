@@ -1,7 +1,6 @@
 /** Request shapes for the signed-in experience (zod). Kept apart from experience.js so the app can
  * use the pure helpers there without shipping the validation library. */
 import { z } from 'zod';
-import { EXPERIENCE_MODES } from './index.js';
 import {
   DISCLOSURE_DOCS,
   EXPERIENCE_LEVELS,
@@ -50,7 +49,6 @@ export const profilePatchSchema = z
   .object({
     name: z.string().trim().min(2).max(80),
     phone: z.string().trim().max(24).nullable(),
-    experienceMode: z.enum(EXPERIENCE_MODES),
     displayCurrency: z.enum(['NGN', 'USD']),
     emailNotifications: z.boolean(),
   })

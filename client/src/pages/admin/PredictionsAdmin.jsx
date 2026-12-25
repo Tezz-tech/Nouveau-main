@@ -74,12 +74,15 @@ function Plans() {
   if (!s) return null;
   const list = (v) => v.join(', ');
   return (
-    <Panel title="Access, plan and preview">
+    <Panel title="Prediction availability">
+      <p className="mb-3 text-sm text-ink-400">
+        Predictions are free for all accounts. Choose where the feature is available.
+      </p>
       {role !== 'super_admin' && (
         <p className="mb-3 text-sm text-ink-400">Only a super admin can change these.</p>
       )}
       <form
-        className="grid gap-3 sm:grid-cols-3"
+        className="grid gap-3 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
@@ -90,9 +93,6 @@ function Plans() {
               .filter(Boolean);
           save.mutate({
             predictionsEnabled: f.get('enabled') === 'on',
-            predictionsIncludedWithSubscription: f.get('included') === 'on',
-            predictionsMonthlyUsdCents: Math.round(Number(f.get('price')) * 100),
-            predictionsPreviewDelayMinutes: Number(f.get('delay')),
             predictionsSymbols: codes('symbols'),
             predictionsTimeframes: codes('timeframes'),
             predictionsBlockedCountries: codes('blocked'),
@@ -104,37 +104,6 @@ function Plans() {
             <input type="checkbox" name="enabled" defaultChecked={s.predictionsEnabled} />{' '}
             Predictions are on
           </label>
-          <label className="flex items-center gap-2 text-sm text-ink-100">
-            <input
-              type="checkbox"
-              name="included"
-              defaultChecked={s.predictionsIncludedWithSubscription}
-            />{' '}
-            Included with any active subscription
-          </label>
-          <span />
-          <label className="text-sm text-ink-400">
-            Monthly plan ($, 0 = off)
-            <input
-              name="price"
-              type="number"
-              step="0.01"
-              min="0"
-              defaultValue={(s.predictionsMonthlyUsdCents / 100).toFixed(2)}
-              className={field}
-            />
-          </label>
-          <label className="text-sm text-ink-400">
-            Preview delay (minutes)
-            <input
-              name="delay"
-              type="number"
-              min="0"
-              defaultValue={s.predictionsPreviewDelayMinutes}
-              className={field}
-            />
-          </label>
-          <span />
           <label className="text-sm text-ink-400">
             Symbols
             <input name="symbols" defaultValue={list(s.predictionsSymbols)} className={field} />
@@ -155,7 +124,7 @@ function Plans() {
               className={field}
             />
           </label>
-          <div className="sm:col-span-3">
+          <div className="sm:col-span-2">
             <Button type="submit" size="sm" loading={save.isPending}>
               Save
             </Button>{' '}

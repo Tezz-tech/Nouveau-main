@@ -32,9 +32,23 @@ describe('register', () => {
     expect(stored.passwordHash).toMatch(/^\$argon2id\$/);
   });
 
-  it('derives experience mode from the trader / non-trader choice', async () => {
+  it('creates the same Pro account without profile questions', async () => {
+    const email = uniqueEmail();
+    const res = await request(app).post('/api/auth/register').send({ email, password: PASSWORD });
+    expect(res.status).toBe(201);
+    expect(res.body.user).toMatchObject({
+      email,
+      name: email.split('@')[0].replace(/[._+-]+/g, ' '),
+      userType: 'trader',
+    });
+    expect(res.body.user.experienceMode).toBe('pro');
+    const stored = await User.findOne({ email });
+    expect(stored.country).toBe('NG');
+  });
+
+  it('keeps legacy signup requests in the single Pro experience', async () => {
     expect((await signup({ userType: 'trader' })).body.user.experienceMode).toBe('pro');
-    expect((await signup({ userType: 'non_trader' })).body.user.experienceMode).toBe('autopilot');
+    expect((await signup({ userType: 'non_trader' })).body.user.experienceMode).toBe('pro');
   });
 
   it('rejects duplicates, weak passwords and bad input', async () => {
@@ -43,7 +57,7 @@ describe('register', () => {
     expect((await signup({ email })).status).toBe(409);
     expect((await signup({ password: 'short1' })).status).toBe(422);
     expect((await signup({ password: 'onlyletterslong' })).status).toBe(422);
-    expect((await signup({ userType: 'whale' })).status).toBe(422);
+    expect((await signup({ userType: 'whale' })).body.user.experienceMode).toBe('pro');
   });
 
   it('ignores a client-supplied role (no privilege escalation)', async () => {

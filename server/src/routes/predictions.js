@@ -2,11 +2,9 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { watchlistSchema } from '@nouveau/shared/predictions';
 import { acceptDisclosureSchema } from '@nouveau/shared/experience-schemas';
-import { checkoutSchema } from '@nouveau/shared/payments';
 import { idParams } from '@nouveau/shared/trading';
-import { authenticate, requireVerifiedEmail } from '../middleware/auth.js';
+import { authenticate } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { publicPayment } from '../services/billing.js';
 import { acceptDisclosure } from '../services/me.js';
 import {
   gate,
@@ -18,8 +16,6 @@ import {
   getWatchlist,
   saveWatchlist,
   pricesFor,
-  planStatus,
-  startPlanCheckout,
 } from '../services/predictions.js';
 import { currentVersions } from '../services/disclosures.js';
 
@@ -38,11 +34,11 @@ const listQuery = z.object({
 });
 
 /**
- * Predictions for signed-in Pro users. Every route starts with `gate`: anyone who is not in Pro
- * mode, or where the feature is off, gets a plain 404. The disclaimer must be accepted first.
+ * Predictions are free for all signed-in users. The feature's country and global switches still
+ * apply, and the disclaimer must be accepted before any prediction is shown.
  * @param {{sensitive: import('express').RequestHandler}} limiters
  */
-export function predictionsRouter(limiters) {
+export function predictionsRouter() {
   const r = Router();
   r.use(authenticate);
   const withGate = (opts) => async (req, _res, next) => {
@@ -60,7 +56,6 @@ export function predictionsRouter(limiters) {
         current: versions.predictions,
         accepted: user.acceptances?.find((a) => a.doc === 'predictions')?.version ?? null,
       },
-      plan: await planStatus(user, settings),
       symbols: settings.predictionsSymbols,
       timeframes: settings.predictionsTimeframes,
     });
@@ -76,18 +71,6 @@ export function predictionsRouter(limiters) {
           .json({ error: { code: 'validation_failed', message: 'Wrong document.' } });
       await acceptDisclosure(req.user.id, req.body, req);
       res.json({ ok: true });
-    },
-  );
-
-  r.post(
-    '/plan/checkout',
-    limiters.sensitive,
-    requireVerifiedEmail,
-    withGate(),
-    validate({ body: checkoutSchema.omit({ subscriptionId: true }) }),
-    async (req, res) => {
-      const payment = await startPlanCheckout(req.pred.user, req.body, req);
-      res.status(201).json({ payment: await publicPayment(payment) });
     },
   );
 

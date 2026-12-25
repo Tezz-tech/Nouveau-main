@@ -3,14 +3,7 @@ import Reveal from '../ui/Reveal.jsx';
 import Button from '../ui/Button.jsx';
 import PnlBadge from '../ui/PnlBadge.jsx';
 import StatusPill from '../ui/StatusPill.jsx';
-import { AutopilotIllustration, ProIllustration } from '../illustrations/index.jsx';
-
-const AUTOPILOT = [
-  'Plain language, no jargon without an explanation',
-  'Tell us your goal and amount; we recommend a strategy',
-  'See in naira what a bad month could look like',
-  'Pause or stop in one tap',
-];
+import { ProIllustration } from '../illustrations/index.jsx';
 
 /** One example per outcome, so the card shows that losing calls are published too. */
 function PredictionSample() {
@@ -49,54 +42,30 @@ function PredictionSample() {
 
 export default function TwoPaths() {
   return (
-    <section className="mx-auto max-w-6xl px-4 py-20 sm:px-8" aria-labelledby="paths-title">
+    <section className="mx-auto max-w-4xl px-4 py-20 sm:px-8" aria-labelledby="paths-title">
       <Reveal>
-        <p className="text-sm uppercase tracking-widest text-gold-500">Two ways to use Nouveau</p>
+        <p className="text-sm uppercase tracking-widest text-gold-500">One simple account</p>
         <h2 id="paths-title" className="mt-3 max-w-xl text-3xl text-ink-100 sm:text-4xl">
-          Tell us how you want to use it.
+          Everything you need, in one place.
         </h2>
       </Reveal>
 
-      <div className="mt-10 grid gap-6 lg:grid-cols-2">
-        <Reveal className="flex flex-col rounded-xl border border-navy-700 bg-navy-900 p-8">
-          <div className="mx-auto w-full max-w-[220px]">
-            <AutopilotIllustration />
-          </div>
-          <h3 className="mt-6 text-2xl text-ink-100">Nouveau Autopilot</h3>
-          <p className="mt-2 text-ink-400">
-            For people who want Nouveau to trade for them. No trading knowledge needed.
-          </p>
-          <ul className="mt-5 space-y-2 text-sm text-ink-400">
-            {AUTOPILOT.map((t) => (
-              <li key={t} className="flex gap-3">
-                <span aria-hidden="true" className="mt-2 h-1 w-3 shrink-0 bg-gold-500" />
-                {t}
-              </li>
-            ))}
-          </ul>
-          <Link to="/signup?type=non_trader" className="mt-8">
-            <Button variant="primary">I want Nouveau to trade for me</Button>
-          </Link>
-        </Reveal>
-
-        <Reveal
-          delay={0.08}
-          className="flex flex-col rounded-xl border border-navy-700 bg-navy-900 p-8"
-        >
+      <div className="mt-10">
+        <Reveal className="rounded-xl border border-navy-700 bg-navy-900 p-8">
           <div className="mx-auto w-full max-w-[220px]">
             <ProIllustration />
           </div>
           <h3 className="mt-6 text-2xl text-ink-100">Nouveau Pro</h3>
           <p className="mt-2 text-ink-400">
-            For traders. Copy strategies, and get AI market predictions with a public, auto-graded
-            record.
+            One free account gives you the full dashboard and AI predictions. Explore strategies and
+            choose a paid plan only if you decide to copy one.
           </p>
           <div className="mt-5">
             <PredictionSample />
           </div>
           <div className="mt-8 flex flex-wrap items-center gap-4">
-            <Link to="/signup?type=trader">
-              <Button variant="secondary">I trade myself</Button>
+            <Link to="/signup">
+              <Button>Create a free account</Button>
             </Link>
             <Link
               to="/track-record/methodology"

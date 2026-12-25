@@ -117,12 +117,10 @@ checking**, so the webhook route runs exactly as in production. In development a
 it through the same handler as the real route. It is not mounted in production and refuses to run
 unless that provider's mode is `mock`. Mock state is lost on restart.
 
-## Predictions plan
+## Predictions
 
-A 30-day plan for live predictions is an ordinary payment (`purpose = predictions`, price from the
-`predictionsMonthlyUsdCents` setting), through the same checkout, webhooks and idempotency. On
-success the user's `predictions.planExpiresAt` moves 30 days on from the later of now and the current
-end, so paying early stacks. It does not renew by itself.
+Predictions are free for all signed-in users and do not use a payment gateway. Existing strategy
+subscriptions and performance-fee payments continue to use the payment flows described above.
 
 ## Settings (super admin)
 

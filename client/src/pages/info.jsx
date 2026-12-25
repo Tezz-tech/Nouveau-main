@@ -71,15 +71,15 @@ export function HowItWorks() {
         </P>
       </section>
       <section>
-        <H2>Nouveau Autopilot and Nouveau Pro</H2>
+        <H2>One account, one simple experience</H2>
         <P>
-          Autopilot is for people who want Nouveau to trade for them, with plain language and
-          goal-based guidance. Pro is for traders, with denser analytics and AI market predictions
-          on top of copying.
+          Every Nouveau account includes the dashboard, strategy tools and full access to free AI
+          market predictions. You can connect a broker account later if you choose to copy a
+          strategy.
         </P>
       </section>
       <section>
-        <H2 id="predictions">How predictions are graded (Pro)</H2>
+        <H2 id="predictions">How predictions are graded</H2>
         <P>
           Predictions are market forecasts published by the AI bots: direction, entry zone, stop
           loss, take profit levels, timeframe and a confidence score. They are not financial advice,

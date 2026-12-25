@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { USER_TYPES } from './index.js';
 
 export const email = z.string().trim().toLowerCase().email().max(254);
 
@@ -14,12 +13,11 @@ const totpCode = z.string().regex(/^\d{6}$/, 'Enter the 6-digit code');
 const token = z.string().min(20).max(200);
 
 export const registerSchema = z.object({
-  name: z.string().trim().min(2).max(80),
+  name: z.string().trim().min(2).max(80).optional(),
   email,
   password,
-  country: z.string().trim().length(2).toUpperCase(), // ISO 3166-1 alpha-2
+  country: z.string().trim().length(2).toUpperCase().optional(), // ISO 3166-1 alpha-2
   phone: z.string().trim().max(24).optional(),
-  userType: z.enum(USER_TYPES),
   referralCode: z.string().trim().max(32).optional(),
 });
 

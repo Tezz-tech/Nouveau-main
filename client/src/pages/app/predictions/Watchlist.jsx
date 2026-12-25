@@ -117,7 +117,7 @@ export default function Watchlist() {
           />
         </label>
         <p className="text-xs text-ink-400">
-          Alerts need live access. Without it you will not receive them.
+          Prediction alerts are included with your free account.
         </p>
       </section>
       {save.error && (

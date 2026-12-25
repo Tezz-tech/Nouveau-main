@@ -430,7 +430,7 @@ describe('maintenance mode', () => {
 });
 
 describe('settings', () => {
-  it('validates and audits the new predictions and platform settings', async () => {
+  it('validates and audits prediction availability and platform settings', async () => {
     const admin = await adminSession();
     const patch = (b) => request(app).patch('/api/admin/settings').set(bearer(admin.token)).send(b);
     expect((await patch({ predictionsSymbols: [] })).status).toBe(422);
@@ -438,15 +438,15 @@ describe('settings', () => {
     expect((await patch({ predictionsMonthlyUsdCents: -5 })).status).toBe(422);
     expect((await patch({ allowedCountries: ['NGA'] })).status).toBe(422);
     const ok = await patch({
-      predictionsMonthlyUsdCents: 2500,
-      predictionsPreviewDelayMinutes: 120,
+      predictionsEnabled: true,
+      predictionsBlockedCountries: ['NG'],
       kycRequired: false,
       allowedCountries: ['ng', 'gh'],
     });
     expect(ok.status).toBe(200);
     expect(ok.body.settings).toMatchObject({
-      predictionsMonthlyUsdCents: 2500,
-      predictionsPreviewDelayMinutes: 120,
+      predictionsEnabled: true,
+      predictionsBlockedCountries: ['NG'],
     });
     expect(ok.body.settings.allowedCountries).toEqual(['NG', 'GH']);
   });

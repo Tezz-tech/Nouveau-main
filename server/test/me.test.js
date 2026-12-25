@@ -66,17 +66,15 @@ describe('profile', () => {
     expect((await request(app).get('/api/me/summary')).status).toBe(401);
   });
 
-  it('switches experience mode, keeps the original choice, and audits it', async () => {
+  it('does not expose account-mode switching for legacy accounts', async () => {
     const s = await sessionFor({ userType: 'non_trader', experienceMode: 'autopilot' });
-    const res = await send('patch', s, '', { experienceMode: 'pro' });
-    expect(res.body.user.experienceMode).toBe('pro');
+    const res = await send('get', s, '');
+    expect(res.body.user).toMatchObject({ userType: 'trader', experienceMode: 'pro' });
+    expect((await send('patch', s, '', { experienceMode: 'pro' })).status).toBe(422);
     expect((await User.findById(s.id)).userType).toBe('non_trader');
-    expect(await AuditLog.countDocuments({ action: 'user.mode_changed', actor: s.user._id })).toBe(
-      1,
-    );
   });
 
-  it('updates name, phone, currency and mail preference, and refuses anything else', async () => {
+  it('updates name, phone, currency and mail preference, and refuses account-mode changes', async () => {
     const s = await sessionFor();
     const ok = await send('patch', s, '', {
       name: 'Ada Obi',

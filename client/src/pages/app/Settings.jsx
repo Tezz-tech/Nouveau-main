@@ -66,48 +66,8 @@ function Profile({ me }) {
 }
 
 function Mode({ me }) {
-  const qc = useQueryClient();
-  const set = useMutation({
-    mutationFn: (experienceMode) => patch('/me', { experienceMode }),
-    onSuccess: (d) => {
-      qc.setQueryData(['me'], d.user);
-      qc.invalidateQueries();
-    },
-  });
-  const options = [
-    [
-      'autopilot',
-      'Autopilot',
-      'Plain words, guided steps and explanations on tap. Home is one number: your money.',
-    ],
-    [
-      'pro',
-      'Pro',
-      'Denser dashboards, detailed statistics and open positions. Terms are not explained.',
-    ],
-  ];
   return (
-    <Section
-      title="Experience"
-      hint="Changes how the app looks and reads. Your accounts, strategies and billing stay exactly as they are."
-    >
-      <div role="radiogroup" aria-label="Experience mode" className="grid gap-3 sm:grid-cols-2">
-        {options.map(([value, name, text]) => (
-          <button
-            key={value}
-            type="button"
-            role="radio"
-            aria-checked={me.experienceMode === value}
-            disabled={set.isPending}
-            onClick={() => me.experienceMode !== value && set.mutate(value)}
-            className={`rounded-lg border p-4 text-left ${me.experienceMode === value ? 'border-gold-500 bg-gold-500/10' : 'border-navy-700 hover:border-gold-500/40'}`}
-          >
-            <span className="block text-ink-100">{name}</span>
-            <span className="mt-1 block text-sm text-ink-400">{text}</span>
-          </button>
-        ))}
-      </div>
-      <Err error={set.error} />
+    <Section title="Preferences" hint="Your account includes the full Pro experience.">
       <label className="block text-sm text-ink-400">
         Show money in
         <CurrencyPicker me={me} />

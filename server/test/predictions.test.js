@@ -19,7 +19,6 @@ import {
 } from './helpers/phase7.js';
 import { CURRENT_DISCLOSURES } from '@nouveau/shared/experience';
 import { Prediction } from '../src/models/Prediction.js';
-import { User } from '../src/models/User.js';
 import { Notification } from '../src/models/Notification.js';
 import { AuditLog } from '../src/models/AuditLog.js';
 import { evaluatePredictions } from '../src/services/predictions.js';
@@ -139,10 +138,11 @@ describe('publishing', () => {
 });
 
 describe('who can see predictions', () => {
-  it('Autopilot users get a plain 404: the feature is not even hinted at', async () => {
+  it('legacy account types have the same free prediction access', async () => {
     const s = await sessionFor({ experienceMode: 'autopilot', acceptances: accepted });
     for (const p of ['', '/status', '/track-record', '/watchlist'])
-      expect((await get(s, p)).status).toBe(404);
+      expect((await get(s, p)).status).toBe(200);
+    expect((await get(s, '')).body.access).toBe('full');
   });
 
   it('needs the versioned disclaimer before showing anything', async () => {
@@ -178,9 +178,9 @@ describe('who can see predictions', () => {
     expect((await request(app).get('/api/public/track-record')).status).toBe(404);
   });
 
-  it('paying users see everything at once', async () => {
+  it('every user sees full prediction details immediately', async () => {
     const { bot } = await world();
-    const s = await paidPro();
+    const s = await proUser();
     const { id } = (await bot.post('/predictions', goldBuy())).body;
     const list = await get(s, '');
     expect(list.body.access).toBe('full');
@@ -194,48 +194,26 @@ describe('who can see predictions', () => {
     expect((await get(s, `/${id}`)).body.prediction.takeProfits).toEqual([2012, 2023, 2034]);
   });
 
-  it('others see a delayed preview with the levels hidden until it resolves', async () => {
+  it('all confidence levels are available immediately without a paid plan', async () => {
     const { bot } = await world();
     const s = await proUser();
     const { id } = (await bot.post('/predictions', goldBuy())).body;
-    // Too new: not shown at all.
-    expect((await get(s, '')).body.items).toHaveLength(0);
-    expect((await get(s, `/${id}`)).status).toBe(404);
-    // Past the delay: shown, but locked.
-    await Prediction.collection.updateOne(
-      { _id: (await Prediction.findById(id))._id },
-      { $set: { publishedAt: new Date(Date.now() - 2 * 3_600_000) } },
-    );
     const list = await get(s, '');
-    expect(list.body.access).toBe('preview');
+    expect(list.body.access).toBe('full');
     const item = list.body.items[0];
     expect(item).toMatchObject({
       id,
-      locked: true,
+      locked: false,
       symbol: 'XAUUSD',
       direction: 'buy',
       confidence: 72,
+      stopLoss: 1990,
     });
-    for (const k of ['entryZone', 'stopLoss', 'takeProfits', 'rationale', 'chartAnnotations'])
-      expect(item).not.toHaveProperty(k);
-    expect(JSON.stringify(list.body)).not.toContain('1990');
-    expect((await get(s, `/${id}/chart`)).body).toMatchObject({ locked: true, candles: [] });
-    // Once resolved, everything is open.
-    await Prediction.collection.updateOne(
-      { _id: (await Prediction.findById(id))._id },
-      {
-        $set: {
-          resolved: true,
-          status: 'sl_hit',
-          outcome: { resultR: -1, resultPips: -110, hitLevel: 'sl', resolvedAt: new Date() },
-        },
-      },
-    );
-    const open = (await get(s, '')).body.items[0];
-    expect(open).toMatchObject({ locked: false, stopLoss: 1990 });
+    expect((await get(s, `/${id}`)).body.prediction.takeProfits).toEqual([2012, 2023, 2034]);
+    expect((await get(s, `/${id}/chart`)).body.locked).toBe(false);
   });
 
-  it('calls at 50% confidence or below are free and live; stronger ones are for paying members', async () => {
+  it('high-confidence calls are free and live too', async () => {
     const { bot } = await world();
     const s = await proUser();
     const weak = (await bot.post('/predictions', goldBuy({ confidence: 50 }))).body.id;
@@ -252,31 +230,23 @@ describe('who can see predictions', () => {
       )
     ).body.id;
     const list = await get(s, '');
-    expect(list.body.access).toBe('preview');
-    // The free call is there at once, in full. The stronger one is not shown yet (preview delay).
-    expect(list.body.items.map((i) => i.id)).toEqual([weak]);
-    expect(list.body.items[0]).toMatchObject({ free: true, locked: false, stopLoss: 1990 });
+    expect(list.body.access).toBe('full');
+    expect(list.body.items.map((i) => i.id)).toEqual([strong, weak]);
+    expect(list.body.items.find((i) => i.id === weak)).toMatchObject({
+      free: true,
+      locked: false,
+      stopLoss: 1990,
+    });
     expect((await get(s, `/${weak}`)).body.prediction.takeProfits).toEqual([2012, 2023, 2034]);
-    expect((await get(s, `/${strong}`)).status).toBe(404);
-    // After the delay the stronger call shows, locked.
-    await Prediction.collection.updateOne(
-      { _id: (await Prediction.findById(strong))._id },
-      { $set: { publishedAt: new Date(Date.now() - 2 * 3_600_000) } },
-    );
-    const later = (await get(s, '')).body.items.find((i) => i.id === strong);
-    expect(later).toMatchObject({ free: false, locked: true, confidence: 51 });
-    expect(later).not.toHaveProperty('stopLoss');
+    expect((await get(s, `/${strong}`)).body.prediction.stopLoss).toBe(1.08);
   });
 
-  it('a plan bought through a subscription setting unlocks it too', async () => {
+  it('active strategy subscriptions are not required for prediction access', async () => {
     const { bot, strategy } = await world();
-    const admin = await adminSession();
     const s = await proUser();
     await bot.post('/predictions', goldBuy());
-    expect((await get(s, '')).body.access).toBe('preview');
+    expect((await get(s, '')).body.access).toBe('full');
     await activeSubscription(null, s, strategy);
-    expect((await get(s, '')).body.access).toBe('preview');
-    await updateSettings(admin.id, { predictionsIncludedWithSubscription: true }, null);
     expect((await get(s, '')).body.access).toBe('full');
   });
 
@@ -404,7 +374,7 @@ describe('grading by the platform', () => {
     expect((await evaluatePredictions(new Date(Date.now() + 5 * MIN))).errors).toBe(0);
   });
 
-  it('pushes live updates only to people entitled to see them in full', async () => {
+  it('pushes full live updates to every user who accepted the disclaimer', async () => {
     const { bot } = await world();
     const full = await paidPro();
     const preview = await proUser();
@@ -417,7 +387,8 @@ describe('grading by the platform', () => {
     const to = (s) => seen.filter((e) => e.room === s.id && e.event === 'prediction:new');
     expect(to(full)).toHaveLength(1);
     expect(to(full)[0].payload.stopLoss).toBe(1990);
-    expect(to(preview)).toHaveLength(0);
+    expect(to(preview)).toHaveLength(1);
+    expect(to(preview)[0].payload.stopLoss).toBe(1990);
   });
 });
 
@@ -514,7 +485,7 @@ describe('watchlist and alerts', () => {
     expect(await n(watcher)).toBe(1);
     expect(await n(picky)).toBe(0);
     expect(await n(other)).toBe(0);
-    expect(await n(preview)).toBe(0);
+    expect(await n(preview)).toBe(1);
     const note = await Notification.findOne({ user: watcher.id, type: 'prediction.new' });
     expect(note.body).toMatch(/Not financial advice/);
   });
@@ -561,52 +532,14 @@ describe('charts', () => {
 });
 
 describe('the predictions plan', () => {
-  it('is paid like any payment and unlocks live access for 30 days, stacking if renewed early', async () => {
-    const s = await sessionFor({ experienceMode: 'pro', acceptances: accepted, country: 'NG' });
-    const start = await request(app)
-      .post('/api/predictions/plan/checkout')
-      .set(bearer(s.token))
-      .send({ provider: 'paystack' });
-    expect(start.status).toBe(201);
-    expect(start.body.payment).toMatchObject({
-      purpose: 'predictions',
-      currency: 'NGN',
-      usdCents: 1900,
-      amount: 1900 * 1600,
-    });
-    expect((await get(s, '')).body.access).toBe('preview');
-    await request(app)
-      .post(`/api/billing/mock/${start.body.payment.id}/complete`)
-      .set(bearer(s.token))
-      .send({ outcome: 'success' });
-    const u = await User.findById(s.id);
-    const days = (u.predictions.planExpiresAt - Date.now()) / 86_400_000;
-    expect(days).toBeGreaterThan(29.9);
-    expect(days).toBeLessThan(30.1);
-    expect((await get(s, '')).body.access).toBe('full');
-    expect(
-      await AuditLog.countDocuments({ action: 'predictions.plan_paid', 'target.id': s.id }),
-    ).toBe(1);
-
-    const again = await request(app)
-      .post('/api/predictions/plan/checkout')
-      .set(bearer(s.token))
-      .send({ provider: 'nowpayments', payCurrency: 'usdttrc20' });
-    await request(app)
-      .post(`/api/billing/mock/${again.body.payment.id}/complete`)
-      .set(bearer(s.token))
-      .send({ outcome: 'finished' });
-    const stacked = (await User.findById(s.id)).predictions.planExpiresAt;
-    expect((stacked - Date.now()) / 86_400_000).toBeGreaterThan(59.9);
-  });
-
-  it('Autopilot users cannot buy it', async () => {
-    const s = await sessionFor({ experienceMode: 'autopilot' });
+  it('does not expose a prediction checkout endpoint', async () => {
+    const s = await sessionFor({ experienceMode: 'autopilot', acceptances: accepted });
     const res = await request(app)
       .post('/api/predictions/plan/checkout')
       .set(bearer(s.token))
       .send({ provider: 'paystack' });
     expect(res.status).toBe(404);
+    expect((await get(s, '')).body.access).toBe('full');
   });
 });
 

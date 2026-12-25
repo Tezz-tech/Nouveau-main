@@ -37,7 +37,7 @@ export function meRouter(limiters) {
   r.get('/', async (req, res) => res.json({ user: await publicMe(await load(req)) }));
 
   r.patch('/', validate({ body: profilePatchSchema }), async (req, res) => {
-    res.json({ user: await publicMe(await updateProfile(req.user.id, req.body, req)) });
+    res.json({ user: await publicMe(await updateProfile(req.user.id, req.body)) });
   });
 
   r.get('/onboarding', async (req, res) => {

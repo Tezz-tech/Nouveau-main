@@ -19,27 +19,27 @@ Rate limits (per IP, 15 min window): 300 general, 20 on auth endpoints.
 
 ## Auth (`/api/auth`)
 
-| Method | Path                      | Auth   | Body / notes                                                                                                                                                                |
-| ------ | ------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| POST   | `/register`               | none   | `name, email, password, country, userType (trader or non_trader), phone?, referralCode?`. Returns 201 `{user, accessToken}` plus cookie. Sends a verification email.        |
-| POST   | `/login`                  | none   | `email, password, totp?`. `401 two_factor_required` when 2FA is on and `totp` is missing. `423 account_locked` after repeated failures.                                     |
-| POST   | `/refresh`                | cookie | Rotates the refresh token. `401 invalid_refresh` if invalid or reused.                                                                                                      |
-| POST   | `/logout`                 | cookie | Revokes the session. 204.                                                                                                                                                   |
-| POST   | `/verify-email`           | none   | `token`                                                                                                                                                                     |
-| POST   | `/resend-verification`    | user   |                                                                                                                                                                             |
-| POST   | `/forgot-password`        | none   | `email`. Always 200.                                                                                                                                                        |
-| POST   | `/reset-password`         | none   | `token, password`. Signs out all devices.                                                                                                                                   |
-| POST   | `/unlock`                 | none   | `token` from the lockout email                                                                                                                                              |
-| GET    | `/me`                     | user   |                                                                                                                                                                             |
-| POST   | `/change-password`        | user   | `currentPassword, newPassword`. Signs out other devices.                                                                                                                    |
-| POST   | `/2fa/setup`              | user   | Returns `secret, otpauthUrl, qrDataUrl`                                                                                                                                     |
-| POST   | `/2fa/enable`             | user   | `code`. Returns a new `accessToken` marked as 2FA-verified, plus 8 single-use `recoveryCodes` (shown once, stored hashed). Login accepts `recoveryCode` in place of `totp`. |
-| POST   | `/2fa/disable`            | user   | `password, code`                                                                                                                                                            |
-| GET    | `/2fa/recovery-codes`     | user   | `{ remaining }` unused recovery codes                                                                                                                                       |
-| POST   | `/2fa/recovery-codes`     | user   | `password, code` (current TOTP). Replaces all codes and returns 8 new ones, shown once.                                                                                     |
-| GET    | `/sessions`               | user   | Active sessions, `current` flagged                                                                                                                                          |
-| DELETE | `/sessions/:id`           | user   | Revoke one session                                                                                                                                                          |
-| POST   | `/sessions/revoke-others` | user   |                                                                                                                                                                             |
+| Method | Path                      | Auth   | Body / notes                                                                                                                                                                                   |
+| ------ | ------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/register`               | none   | `email, password, referralCode?`. Creates a Pro account; optional profile fields remain accepted for older clients. Returns 201 `{user, accessToken}` plus cookie. Sends a verification email. |
+| POST   | `/login`                  | none   | `email, password, totp?`. `401 two_factor_required` when 2FA is on and `totp` is missing. `423 account_locked` after repeated failures.                                                        |
+| POST   | `/refresh`                | cookie | Rotates the refresh token. `401 invalid_refresh` if invalid or reused.                                                                                                                         |
+| POST   | `/logout`                 | cookie | Revokes the session. 204.                                                                                                                                                                      |
+| POST   | `/verify-email`           | none   | `token`                                                                                                                                                                                        |
+| POST   | `/resend-verification`    | user   |                                                                                                                                                                                                |
+| POST   | `/forgot-password`        | none   | `email`. Always 200.                                                                                                                                                                           |
+| POST   | `/reset-password`         | none   | `token, password`. Signs out all devices.                                                                                                                                                      |
+| POST   | `/unlock`                 | none   | `token` from the lockout email                                                                                                                                                                 |
+| GET    | `/me`                     | user   |                                                                                                                                                                                                |
+| POST   | `/change-password`        | user   | `currentPassword, newPassword`. Signs out other devices.                                                                                                                                       |
+| POST   | `/2fa/setup`              | user   | Returns `secret, otpauthUrl, qrDataUrl`                                                                                                                                                        |
+| POST   | `/2fa/enable`             | user   | `code`. Returns a new `accessToken` marked as 2FA-verified, plus 8 single-use `recoveryCodes` (shown once, stored hashed). Login accepts `recoveryCode` in place of `totp`.                    |
+| POST   | `/2fa/disable`            | user   | `password, code`                                                                                                                                                                               |
+| GET    | `/2fa/recovery-codes`     | user   | `{ remaining }` unused recovery codes                                                                                                                                                          |
+| POST   | `/2fa/recovery-codes`     | user   | `password, code` (current TOTP). Replaces all codes and returns 8 new ones, shown once.                                                                                                        |
+| GET    | `/sessions`               | user   | Active sessions, `current` flagged                                                                                                                                                             |
+| DELETE | `/sessions/:id`           | user   | Revoke one session                                                                                                                                                                             |
+| POST   | `/sessions/revoke-others` | user   |                                                                                                                                                                                                |
 
 ## Admin (`/api/admin`)
 
@@ -176,25 +176,22 @@ Rules and collection are in `docs/FEES.md`.
 | POST   | `/:id/checkout`  | `provider, payCurrency?`. Card page or crypto address for a due fee; re-uses an open checkout. `409 no_rate` if it cannot be converted |
 | POST   | `/:id/pay-saved` | Charge the default saved card now. `409 no_saved_card`, `402 card_declined`                                                            |
 
-## Predictions `/api/predictions` (signed in, Pro mode only)
+## Predictions `/api/predictions` (signed in)
 
-Everything here answers `404` for anyone not in Pro mode, in a country where predictions are off, or
-while they are off globally: the feature is not hinted at. The versioned disclaimer must be accepted
-first (`403 disclaimer_required`). Access is `full` (paid plan, or an active subscription if that is
-switched on) or `preview`: calls appear after the preview delay with their levels and reasoning
-hidden (`locked: true`) until they settle. See `docs/BOT_CONTRACT.md` for how they are graded.
+Predictions are free for all signed-in users. The feature can still be disabled globally or by
+country. Accept the current disclaimer first (`403 disclaimer_required`). See
+`docs/BOT_CONTRACT.md` for how predictions are graded.
 
-| Method  | Path                 | Notes                                                                                                                       |
-| ------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| GET     | `/status`            | Disclaimer version and acceptance, plan and access, offered symbols and timeframes. Works before the disclaimer is accepted |
-| POST    | `/disclaimer`        | `{doc: "predictions", version}`                                                                                             |
-| GET     | `/`                  | The feed. Filters: `symbol, timeframe, bot, status, minConfidence, open, before, limit`                                     |
-| GET     | `/:id`, `/:id/chart` | One prediction; thinned 1-minute candles around it (not for locked ones)                                                    |
-| GET     | `/track-record`      | Figures over every call, including stops, expiries and withdrawals (all time and 90 days)                                   |
-| GET     | `/history`           | Settled calls, newest first                                                                                                 |
-| GET/PUT | `/watchlist`         | `{symbols, alerts: {newPredictions, statusChanges, minConfidence, email}}`                                                  |
-| GET     | `/prices?symbols=`   | Latest price for offered symbols                                                                                            |
-| POST    | `/plan/checkout`     | `provider, payCurrency?`. 30 days of live access, paid like any payment                                                     |
+| Method  | Path                 | Notes                                                                                                      |
+| ------- | -------------------- | ---------------------------------------------------------------------------------------------------------- |
+| GET     | `/status`            | Disclaimer version and acceptance, offered symbols and timeframes. Works before the disclaimer is accepted |
+| POST    | `/disclaimer`        | `{doc: "predictions", version}`                                                                            |
+| GET     | `/`                  | The feed. Filters: `symbol, timeframe, bot, status, minConfidence, open, before, limit`                    |
+| GET     | `/:id`, `/:id/chart` | One prediction; thinned 1-minute candles around it (not for locked ones)                                   |
+| GET     | `/track-record`      | Figures over every call, including stops, expiries and withdrawals (all time and 90 days)                  |
+| GET     | `/history`           | Settled calls, newest first                                                                                |
+| GET/PUT | `/watchlist`         | `{symbols, alerts: {newPredictions, statusChanges, minConfidence, email}}`                                 |
+| GET     | `/prices?symbols=`   | Latest price for offered symbols                                                                           |
 
 Live events on the user socket: `prediction:new` and `prediction:updated`, sent only to people with
 full access who accepted the disclaimer.

@@ -2,13 +2,13 @@ import argon2 from 'argon2';
 import { randomBytes } from 'node:crypto';
 import { generateSecret, generateURI, verifySync } from 'otplib';
 import QRCode from 'qrcode';
-import { modeForUserType } from '@nouveau/shared';
 import { env } from '../config/env.js';
 import { AppError } from '../lib/errors.js';
 import { encrypt, decrypt, randomToken, sha256 } from '../lib/crypto.js';
 import { User } from '../models/User.js';
 import { RefreshToken } from '../models/RefreshToken.js';
 import { audit } from './audit.js';
+import { assertCountryAllowed, registrationCountry } from './policy.js';
 import {
   issueSession,
   rotateSession,
@@ -26,28 +26,30 @@ const invalidCreds = () =>
 
 export const hashPassword = (pw) => argon2.hash(pw, { type: argon2.argon2id });
 
-import { assertCountryAllowed } from './policy.js';
-
 // Verified against when the email is unknown, so response time doesn't reveal which emails exist.
 let dummyHash;
 const getDummyHash = () => (dummyHash ??= hashPassword('not-a-real-password-' + randomToken(8)));
 
-/** @param {{name:string,email:string,password:string,country:string,phone?:string,userType:'trader'|'non_trader',referralCode?:string}} input */
+/** @param {{name?:string,email:string,password:string,country?:string,phone?:string,referralCode?:string}} input */
 export async function register(input, req) {
-  await assertCountryAllowed(input.country);
+  const country = await registrationCountry(input.country);
+  const emailName = input.email
+    .split('@')[0]
+    .replace(/[._+-]+/g, ' ')
+    .trim();
   const referrer = input.referralCode
     ? await User.findOne({ referralCode: input.referralCode }).select('_id')
     : null;
   let user;
   try {
     user = await User.create({
-      name: input.name,
+      name: input.name ?? (emailName.length >= 2 ? emailName : 'Member'),
       email: input.email,
       phone: input.phone,
-      country: input.country,
+      country,
       passwordHash: await hashPassword(input.password),
-      userType: input.userType,
-      experienceMode: modeForUserType(input.userType),
+      userType: 'trader',
+      experienceMode: 'pro',
       referralCode: randomToken(6).replace(/[-_]/g, 'x').toUpperCase(),
       referredBy: referrer?._id,
       // With email paused there is no link to click, so the account is verified at sign-up.

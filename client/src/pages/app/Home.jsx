@@ -243,6 +243,40 @@ function ProDashboard() {
   const open = (feed?.items ?? []).filter((t) => t.status === 'open');
   const live = (stats ?? []).filter((x) => x.trades > 0);
 
+  if (!s.accounts.total)
+    return (
+      <div className="mx-auto max-w-3xl space-y-6">
+        <section className="space-y-4 rounded-xl border border-navy-700 bg-navy-900 p-7">
+          <p className="text-sm uppercase tracking-widest text-gold-500">Nouveau Pro</p>
+          <h1 className="font-display text-3xl text-ink-100">Welcome to Nouveau</h1>
+          <p className="max-w-xl text-ink-400">
+            Start with free AI predictions or browse strategies. You do not need to connect a broker
+            account unless you decide to copy a strategy.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              to="/app/predictions"
+              className="inline-flex min-h-11 items-center rounded-md bg-gold-fill px-5 text-sm font-medium text-on-gold"
+            >
+              Explore free predictions
+            </Link>
+            <Link
+              to="/app/strategies"
+              className="inline-flex min-h-11 items-center rounded-md border border-navy-700 px-5 text-sm text-ink-100 hover:border-gold-500/50"
+            >
+              Browse strategies
+            </Link>
+          </div>
+          <Link
+            to="/app/accounts"
+            className="text-sm text-ink-400 underline underline-offset-2 hover:text-ink-100"
+          >
+            Connect a broker account (optional)
+          </Link>
+        </section>
+      </div>
+    );
+
   return (
     <div className="space-y-6">
       <h1 className="sr-only">Dashboard</h1>

@@ -58,7 +58,7 @@ const userSchema = new mongoose.Schema(
       emailNotifications: { type: Boolean, default: true },
     },
 
-    /** Paid access to live predictions. Pro users without it see a delayed preview. */
+    /** Legacy prediction-plan expiry, retained for records created before predictions became free. */
     predictions: {
       planExpiresAt: Date,
     },

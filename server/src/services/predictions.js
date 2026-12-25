@@ -1,5 +1,4 @@
 import {
-  FREE_MAX_CONFIDENCE,
   advancePrediction,
   checkPrediction,
   predictionInputSchema,
@@ -12,15 +11,12 @@ import { getPrices } from '../integrations/prices/index.js';
 import { Prediction, Watchlist } from '../models/Prediction.js';
 import { Bot } from '../models/Bot.js';
 import { User } from '../models/User.js';
-import { Subscription } from '../models/Subscription.js';
-import { Payment } from '../models/Payment.js';
 import { emitToUser, emitToAdmins } from '../realtime/index.js';
 import { audit } from './audit.js';
 import { notify } from './notify.js';
 import { getSettings } from './settings.js';
 import { effectiveControl, logEvent } from './bots.js';
 import { currentVersions } from './disclosures.js';
-import { assertPayCurrency, chargeFor, newReference, openCheckout } from './billing.js';
 
 const MIN = 60_000;
 const DAY = 86_400_000;
@@ -28,19 +24,9 @@ const MAX_PER_BOT_PER_HOUR = 60;
 
 // ---------- who may see what ----------
 
-/**
- * What a prediction looks like to a viewer. `full` sees everything as it happens. `preview` sees a
- * prediction only after the preview delay, and its levels and reasoning stay hidden until the
- * prediction has resolved. The public sees resolved predictions only.
- * A call at or below FREE_MAX_CONFIDENCE is free: a `preview` viewer gets it live and in full.
- */
-export function viewOf(p, requested, { now = new Date(), delayMinutes = 60 } = {}) {
-  const free = p.confidence <= FREE_MAX_CONFIDENCE;
-  const access = requested === 'preview' && free ? 'full' : requested;
-  if (access === 'public' && !p.resolved) return null;
-  if (access === 'preview' && now.getTime() < p.publishedAt.getTime() + delayMinutes * MIN)
-    return null;
-  const locked = access === 'preview' && !p.resolved;
+/** Signed-in users see full details. The public sees resolved predictions only. */
+export function viewOf(p, requested) {
+  if (requested === 'public' && !p.resolved) return null;
   const out = {
     id: String(p._id),
     bot: String(p.bot?._id ?? p.bot),
@@ -49,7 +35,7 @@ export function viewOf(p, requested, { now = new Date(), delayMinutes = 60 } = {
     timeframe: p.timeframe,
     direction: p.direction,
     confidence: p.confidence,
-    free,
+    free: true,
     publishedAt: p.publishedAt,
     validUntil: p.validUntil,
     status: p.status,
@@ -62,42 +48,27 @@ export function viewOf(p, requested, { now = new Date(), delayMinutes = 60 } = {
     overridden: p.override?.at
       ? { at: p.override.at, reason: p.override.reason, was: p.override.from }
       : undefined,
-    locked,
+    locked: false,
   };
-  if (!locked) {
-    out.entryZone = { from: p.entryZone.from, to: p.entryZone.to };
-    out.stopLoss = p.stopLoss;
-    out.takeProfits = p.takeProfits;
-    out.rationale = p.rationale;
-    out.chartAnnotations = p.chartAnnotations;
-  }
+  out.entryZone = { from: p.entryZone.from, to: p.entryZone.to };
+  out.stopLoss = p.stopLoss;
+  out.takeProfits = p.takeProfits;
+  out.rationale = p.rationale;
+  out.chartAnnotations = p.chartAnnotations;
   return out;
-}
-
-/** Does this user get predictions at all, and in full or as a delayed preview? */
-export async function accessFor(user, settings) {
-  if (user.predictions?.planExpiresAt && user.predictions.planExpiresAt > new Date()) return 'full';
-  if (
-    settings.predictionsIncludedWithSubscription &&
-    (await Subscription.exists({ user: user._id, status: 'active' }))
-  )
-    return 'full';
-  return 'preview';
 }
 
 const hasCurrentDisclaimer = (user, version) =>
   user.acceptances?.some((a) => a.doc === 'predictions' && a.version === version);
 
 /**
- * Every predictions route starts here. People who are not in Pro mode, countries where the
- * feature is off and a global off switch all get a plain "not found": the feature is not even
- * hinted at. The versioned disclaimer must be accepted before anything is shown.
+ * The feature's country and global switches still apply. The versioned disclaimer must be accepted
+ * before any prediction is shown.
  */
 export async function gate(userId, { needDisclaimer = true } = {}) {
   const [user, settings] = await Promise.all([User.findById(userId), getSettings()]);
   if (
     !user ||
-    user.experienceMode !== 'pro' ||
     !settings.predictionsEnabled ||
     settings.predictionsBlockedCountries.includes(user.country)
   )
@@ -110,31 +81,21 @@ export async function gate(userId, { needDisclaimer = true } = {}) {
       'Please read and accept the predictions disclaimer first.',
       { version },
     );
-  return { user, settings, access: await accessFor(user, settings) };
+  return { user, settings, access: 'full' };
 }
 
-/** Ids of Pro users who should receive predictions live, in full. */
+/** Ids of users who should receive free predictions live, in full. */
 async function entitledUserIds(settings) {
   if (!settings.predictionsEnabled) return [];
-  const now = new Date();
   const base = {
-    experienceMode: 'pro',
     status: 'active',
     country: { $nin: settings.predictionsBlockedCountries },
     acceptances: {
       $elemMatch: { doc: 'predictions', version: (await currentVersions()).predictions },
     },
   };
-  const paid = await User.find({ ...base, 'predictions.planExpiresAt': { $gt: now } }).select(
-    '_id',
-  );
-  let ids = paid.map((u) => String(u._id));
-  if (settings.predictionsIncludedWithSubscription) {
-    const subbed = await Subscription.distinct('user', { status: 'active' });
-    const more = await User.find({ ...base, _id: { $in: subbed } }).select('_id');
-    ids = [...new Set([...ids, ...more.map((u) => String(u._id))])];
-  }
-  return ids;
+  const users = await User.find(base).select('_id');
+  return users.map((u) => String(u._id));
 }
 
 // ---------- publishing (from bots) ----------
@@ -302,8 +263,7 @@ export async function evaluatePredictions(now = new Date()) {
 const bounded = (n, d = 30) => Math.min(Math.max(Number(n) || d, 1), 100);
 
 export async function listForUser(ctx, q = {}) {
-  const { access, settings } = ctx;
-  const now = new Date();
+  const { access } = ctx;
   const filter = {};
   if (q.symbol) filter.symbol = q.symbol;
   if (q.timeframe) filter.timeframe = q.timeframe;
@@ -312,20 +272,6 @@ export async function listForUser(ctx, q = {}) {
   if (q.minConfidence) filter.confidence = { $gte: Number(q.minConfidence) };
   if (q.open === 'true') filter.resolved = false;
   if (q.before) filter.publishedAt = { $lt: new Date(q.before) };
-  if (access === 'preview')
-    // Free calls (confidence at or below the line) are live; stronger ones appear after the delay.
-    filter.$and = [
-      {
-        $or: [
-          { confidence: { $lte: FREE_MAX_CONFIDENCE } },
-          {
-            publishedAt: {
-              $lte: new Date(now.getTime() - settings.predictionsPreviewDelayMinutes * MIN),
-            },
-          },
-        ],
-      },
-    ];
   const rows = await Prediction.find(filter)
     .sort({ publishedAt: -1 })
     .limit(bounded(q.limit) + 1)
@@ -334,18 +280,14 @@ export async function listForUser(ctx, q = {}) {
   const page = rows.slice(0, limit);
   return {
     access,
-    previewDelayMinutes: settings.predictionsPreviewDelayMinutes,
-    items: page
-      .map((p) => viewOf(p, access, { now, delayMinutes: settings.predictionsPreviewDelayMinutes }))
-      .filter(Boolean),
+    items: page.map((p) => viewOf(p, access)),
     next: rows.length > limit ? page.at(-1).publishedAt : null,
   };
 }
 
 export async function getForUser(ctx, id) {
   const p = await Prediction.findById(id).populate('bot', 'name');
-  const v =
-    p && viewOf(p, ctx.access, { delayMinutes: ctx.settings.predictionsPreviewDelayMinutes });
+  const v = p && viewOf(p, ctx.access);
   if (!v) throw new AppError(404, 'not_found', 'Prediction not found.');
   return v;
 }
@@ -431,48 +373,7 @@ export async function pricesFor(symbols, settings) {
   return getPrices().latest(ok);
 }
 
-// ---------- the predictions plan ----------
-
-export async function planStatus(user, settings) {
-  return {
-    access: await accessFor(user, settings),
-    expiresAt: user.predictions?.planExpiresAt ?? null,
-    priceUsdCents: settings.predictionsMonthlyUsdCents,
-    includedWithSubscription: settings.predictionsIncludedWithSubscription,
-    previewDelayMinutes: settings.predictionsPreviewDelayMinutes,
-  };
-}
-
-/** Start paying for 30 days of live predictions. Card or crypto, like any other payment. */
-export async function startPlanCheckout(user, { provider, payCurrency }, req) {
-  const { settings } = await gate(user._id);
-  if (!settings.predictionsMonthlyUsdCents)
-    throw new AppError(409, 'no_plan', 'The predictions plan is not available right now.');
-  assertPayCurrency(provider, payCurrency);
-  const account = await User.findById(user._id).select('email');
-  const now = new Date();
-  const existing = await Payment.findOne({
-    user: user._id,
-    purpose: 'predictions',
-    provider,
-    status: { $in: ['initialized', 'pending'] },
-    expiresAt: { $gt: now },
-    ...(provider === 'nowpayments' ? { 'crypto.payCurrency': payCurrency } : {}),
-  });
-  if (existing?.checkoutUrl || existing?.crypto?.payAddress) return existing;
-  const usdCents = settings.predictionsMonthlyUsdCents;
-  const payment = await Payment.create({
-    user: user._id,
-    provider,
-    purpose: 'predictions',
-    kind: 'predictions',
-    usdCents,
-    ...chargeFor(provider, usdCents, settings.usdNgnRate),
-    reference: newReference(),
-    expiresAt: new Date(now.getTime() + settings.paymentWindowMinutes * MIN),
-  });
-  return openCheckout(payment, account, { payCurrency }, settings, req);
-}
+// ---------- free predictions access ----------
 
 /** Called by billing when a predictions payment succeeds. Adds 30 days from the later of now and the current end. */
 export async function fulfilPredictionsPayment(payment) {

@@ -27,25 +27,16 @@ phone icon).
 
 In the mock provider pages you choose what the "bank" does, so every outcome can be tried.
 
-## 1. Autopilot journey (about 10 minutes)
+## 1. Signup and first visit
 
-Use a private window. Sign up as **"I want Nouveau to trade for me"**.
+Use a private window. Create a free Pro account.
 
-- [ ] The sign-up page explains the two choices clearly. Country is a list.
-- [ ] You land in a **setup wizard**, not a dashboard. The progress bar moves.
+- [ ] Signup asks only for an email and password.
+- [ ] You land on a short welcome and risk disclosure, not a multi-step setup wizard.
 - [ ] Open the emails page (4101), copy the "Verify your email" link, open it. It says verified.
-- [ ] Goal and amount: pick "Grow steadily", enter 500000 naira.
-- [ ] Risk questions: answer honestly. Is anything confusing?
-- [ ] **Suggestion screen**: is the strategy explained in words you would understand? Do the
-      "best month / worst month / biggest fall" figures in naira feel honest and not salesy?
-- [ ] Risk disclosure: you cannot continue without ticking the box.
-- [ ] Link broker: any server name, a number of 3 to 12 digits (e.g. 123456), any password.
-      Progress ticks through, then "Connected". Try the failure paths too: see the list in
-      `docs/METAAPI.md` for inputs that fail, and check the messages tell you what to do.
-- [ ] Start screen: choose Careful, Balanced, Bold. The preview sentence changes. **Every cost is
-      shown before you pay.**
-- [ ] Pay by card. On the mock page choose **"Pay successfully"**. You return to "You're all set".
-- [ ] Home: one big number, "Nouveau is trading for you", a first-visit tour (try Next, Back, Skip, Esc).
+- [ ] Risk disclosure must be accepted before you continue.
+- [ ] Dashboard and Predictions are available without a broker connection or payment.
+- [ ] Predictions show full details and no prediction checkout/payment options.
 - [ ] Wait about a minute. Trades appear under "What happened lately" in plain sentences.
 - [ ] Tap an underlined word (Drawdown). A short explanation opens. Esc closes it.
 - [ ] **Pause Nouveau** asks you to confirm and explains consequences. Pause, then resume it from
@@ -65,24 +56,17 @@ On a second subscription (Strategies, pick another, Start):
 - [ ] **"Pay too much"** and **"Let it expire"**: sensible messages, nothing broken.
 - [ ] Billing page: payment history shows each attempt with the naira rate used.
 
-## 3. Pro journey (about 10 minutes)
+## 3. Strategies and predictions
 
-New private window, sign up as **"I trade myself"**.
+Use the same account type for all features.
 
-- [ ] The wizard is shorter and asks how you trade. No goal step.
-- [ ] After linking, "Pick your strategies" leads to a **table** of strategies, not cards.
-- [ ] Dashboard is denser: balance, equity, floating, strategy table, open positions, live feed.
-- [ ] Me, Settings, Experience: switch to **Autopilot** and back. Does the app genuinely change?
-- [ ] **Predictions** (Pro only): the disclaimer comes first. Accept it.
-- [ ] You see a "delayed preview" notice and an option to buy live access. Pay by card (mock) and
-      the notice goes away.
+- [ ] Predictions show the disclaimer first, then full details without payment.
 - [ ] To see predictions at all, run the demo bot (section 6) and wait.
 - [ ] Open a prediction: chart with entry, stop loss and take-profit lines drawn on it, the reason,
       confidence, countdown. "Not financial advice" is on every prediction screen.
 - [ ] Watchlist and alerts: add a symbol, set minimum confidence.
 - [ ] Track record: figures plus a list that includes losses and expiries. Methodology page opens
       without signing in (http://localhost:5173/track-record/methodology).
-- [ ] In Autopilot mode, there is **no trace** of predictions anywhere.
 
 ## 4. Fees, renewals and pausing
 
@@ -119,7 +103,7 @@ code. You are taken to `/admin`.
 - [ ] Identity review: open your upload (it records that you looked), approve or reject with a reason.
 - [ ] Bots: create a bot for a strategy. **Copy the three secrets**, then run
       `BOT_ID=... BOT_API_KEY=... BOT_SIGNING_SECRET=... API_URL=http://localhost:4100 node scripts/fake-bot.js`.
-      The bot goes online; predictions appear in Pro.
+      The bot goes online; predictions appear in the signed-in app.
 - [ ] **Kill switch**: halt that strategy (type its name). Customers on it are paused and notified;
       the bot's control reads "halt". Back to normal restarts them.
 - [ ] Stop the bot script: after 90 seconds it shows offline and you are alerted.
@@ -127,8 +111,8 @@ code. You are taken to `/admin`.
       checkout change.
 - [ ] Predictions: override a result (needs a reason). It shows as "corrected" to customers.
 - [ ] Legal pages: edit the terms; the public page shows your text.
-- [ ] Settings: add a country list that excludes yours and try to sign up from a new window. Maintenance
-      mode: customers see the notice, you can still sign in.
+- [ ] Settings: add a country list that excludes the configured signup country and verify signup is
+      blocked. Maintenance mode: customers see the notice, you can still sign in.
 - [ ] Audit log: everything you just did is there with reasons.
 
 ## 7. Phone check (do on a real phone)

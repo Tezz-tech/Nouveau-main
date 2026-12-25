@@ -53,14 +53,9 @@ export const DEFAULTS = {
   riskToleranceMode: 'warn',
   /** When true, a user must pass identity review before subscribing. */
   kycRequired: false,
-  /** Predictions: the master switch, countries it is off in, and who may see them in full. */
+  /** Predictions: the master switch and countries it is off in. */
   predictionsEnabled: true,
   predictionsBlockedCountries: [],
-  predictionsIncludedWithSubscription: false,
-  /** A separate monthly plan (USD cents). 0 turns the plan off. */
-  predictionsMonthlyUsdCents: 1900,
-  /** Pro users without access see each prediction this long after it is published. */
-  predictionsPreviewDelayMinutes: 60,
   predictionsSymbols: ['XAUUSD', 'EURUSD', 'GBPUSD', 'USDJPY'],
   predictionsTimeframes: ['M15', 'H1', 'H4', 'D1'],
   fxToUsd: { USD: 1, EUR: 1.08, GBP: 1.27, CAD: 0.73, AUD: 0.65, CHF: 1.12, ZAR: 0.055 },

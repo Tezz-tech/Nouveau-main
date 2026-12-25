@@ -22,13 +22,11 @@
 4. For admin routes: set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`, run `npm run seed -w server`,
    sign in, enable 2FA, then sign in again with a code.
 
-## Trying both experiences
+## Trying the account experience
 
-Sign up twice (the first screen asks "I trade myself" or "I want Nouveau to trade for me"). The
-non-trader gets Autopilot: a guided setup, a suggested strategy with what to expect in naira, plain
-words and tap-to-explain terms. The trader gets Pro: a short setup, comparison tables, analytics.
-Switch any time under Me, then Settings. Both need the demo seed (`npm run seed:demo -w server`)
-for strategies to appear.
+Create one free Pro account with your email and password. Review the risk disclosure, then use the
+dashboard and free AI predictions. Linking a broker and subscribing to a strategy are optional.
+Use the demo seed (`npm run seed:demo -w server`) for strategies and sample activity.
 
 ## Kill switch
 
@@ -56,8 +54,8 @@ and **Bots** to watch it. The manual steps below are for running a bot against a
    strategy and copy the id, key and secret.
 2. `BOT_ID=... BOT_API_KEY=... BOT_SIGNING_SECRET=... node scripts/fake-bot.js` sends heartbeats and
    publishes a demo prediction every two minutes. The mock price feed grades them.
-3. In Pro mode open **Predictions**. Without a paid plan you see a delayed preview; in Admin > Predictions
-   you can switch "included with a subscription" or set the preview delay to 0 to see live cards.
+3. Open **Predictions**. Full access is free for every account. Admin > Predictions still controls
+   whether predictions are available by country and feature switch.
 
 ## Identity review
 

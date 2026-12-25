@@ -18,12 +18,12 @@ export const GUIDES = [
     title: 'How to use Nouveau, step by step',
     minutes: 4,
     body: [
-      '1. Sign up and answer a few short questions about what you want and how much risk you are comfortable with. This helps us suggest a strategy and a risk setting.',
-      '2. Link your broker account (the Accounts page). You need the server name, your account number and your main trading password. A new account can take several minutes to connect the first time. We use the password once and do not store it.',
-      '3. Open Strategies and read the page of the one you like: what it trades, its history, its worst month and its price. Choose a plan (1 month or 3 months) and a risk setting (Careful, Balanced or Bold).',
-      '4. Pay for the plan. Nothing is copied until you pay. Copying starts after the payment is confirmed.',
-      '5. Watch it on Activity (each trade, open or closed), Analytics (how you are doing) and Subscriptions (when your plan ends, with the days left, and a switch to stop it renewing). Billing shows payments and performance-fee statements.',
-      '6. Pause or stop at any time from Subscriptions. Your risk setting includes a loss limit that pauses copying if your balance falls by a set amount (never more than 40%).',
+      '1. Sign up with your email and password, then review the risk disclosure.',
+      '2. Explore free AI predictions and browse strategies. You do not need a broker account to explore Nouveau.',
+      '3. If you decide to copy a strategy, connect your broker account from Accounts. You need the server name, your account number and your main trading password. A new account can take several minutes to connect the first time. We use the password once and do not store it.',
+      '4. Read the strategy history, worst month and price before choosing a 1-month or 3-month plan and a risk setting (Careful, Balanced or Bold). Nothing is copied until payment is confirmed.',
+      '5. Watch trades on Activity, performance on Analytics, and renewal dates on Subscriptions. Billing shows payments and performance-fee statements.',
+      '6. Pause or stop copying at any time from Subscriptions. Your risk setting includes a loss limit that pauses copying if your balance falls by a set amount (never more than 40%).',
     ],
   },
   {
@@ -49,11 +49,11 @@ export const GUIDES = [
   },
   {
     id: 'predictions',
-    title: 'Predictions: what is free and what is paid',
+    title: 'Free AI predictions',
     minutes: 2,
     body: [
-      'Predictions are calls published for a market: a direction, an entry zone, a stop loss and targets, with a confidence number from 0 to 100. They are for people who use the Pro view. A prediction is a view of what might happen, not a promise.',
-      'Calls at 50 confidence or below are free: you see them live, in full. Calls above 50 are for paying members. Free members see them after a short delay, with the levels hidden until the call has settled.',
+      'Predictions are calls published for a market: a direction, an entry zone, a stop loss and targets, with a confidence number from 0 to 100. Every Nouveau account gets full access at no extra charge. A prediction is a view of what might happen, not a promise.',
+      'Every call is available as soon as it is published, including the entry, stop loss and targets. You do not need a subscription or payment to use predictions.',
       'Every call is graded by the platform, not by whoever published it, and the track record shows losses and withdrawn calls too. Confidence is not a chance of winning, so do not treat it as one.',
     ],
   },

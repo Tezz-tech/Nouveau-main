@@ -14,3 +14,14 @@ export async function assertCountryAllowed(country) {
       'Nouveau is not available in your country yet. We are sorry, and we will announce when that changes.',
     );
 }
+
+export async function registrationCountry(country) {
+  if (country) {
+    await assertCountryAllowed(country);
+    return country.toUpperCase();
+  }
+  const { allowedCountries } = await getSettings();
+  const fallback = allowedCountries.includes('NG') ? 'NG' : (allowedCountries[0] ?? 'NG');
+  await assertCountryAllowed(fallback);
+  return fallback;
+}

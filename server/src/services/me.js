@@ -36,8 +36,8 @@ export async function publicMe(user) {
     phone: user.phone,
     country: user.country,
     role: user.role,
-    userType: user.userType,
-    experienceMode: user.experienceMode,
+    userType: 'trader',
+    experienceMode: 'pro',
     twoFactorEnabled: Boolean(user.twoFactor?.enabled),
     displayCurrency: defaultCurrency(user),
     emailNotifications: user.prefs?.emailNotifications !== false,
@@ -62,24 +62,14 @@ export async function publicMe(user) {
   };
 }
 
-export async function updateProfile(userId, patch, req) {
+export async function updateProfile(userId, patch) {
   const user = await User.findById(userId);
-  const before = { experienceMode: user.experienceMode };
   if (patch.name !== undefined) user.name = patch.name;
   if (patch.phone !== undefined) user.phone = patch.phone ?? undefined;
-  if (patch.experienceMode !== undefined) user.experienceMode = patch.experienceMode;
   if (patch.displayCurrency !== undefined) user.set('prefs.displayCurrency', patch.displayCurrency);
   if (patch.emailNotifications !== undefined)
     user.set('prefs.emailNotifications', patch.emailNotifications);
   await user.save();
-  if (patch.experienceMode && patch.experienceMode !== before.experienceMode)
-    await audit(req, {
-      actor: userId,
-      action: 'user.mode_changed',
-      target: { kind: 'user', id: userId },
-      before,
-      after: { experienceMode: user.experienceMode },
-    });
   return user;
 }
 
@@ -94,11 +84,11 @@ export async function patchOnboarding(userId, patch, req) {
   if (patch.tourSeen) user.set('onboarding.tourSeenAt', new Date());
   if (patch.complete) {
     const risk = user.acceptances.find((a) => a.doc === 'risk');
-    if (!user.onboarding?.riskResult || risk?.version !== (await currentVersions()).risk)
+    if (risk?.version !== (await currentVersions()).risk)
       throw new AppError(
         409,
         'onboarding_incomplete',
-        'Finish the risk questions and accept the risk disclosure first.',
+        'Accept the current risk disclosure before continuing.',
       );
     if (!o.completedAt) {
       user.set('onboarding.completedAt', new Date());

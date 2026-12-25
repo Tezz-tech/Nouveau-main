@@ -3,11 +3,8 @@ import { Link, Navigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, post } from '../../../lib/api.js';
 import { useSocketEvent } from '../../../lib/socket.js';
-import { formatMoney } from '../../../lib/format.js';
-import { COIN_LABEL } from '../../../lib/coins.js';
 import Button from '../../../components/ui/Button.jsx';
 import Markdown from '../../../components/ui/Markdown.jsx';
-import CryptoPanel from '../../../components/CryptoPanel.jsx';
 import { PredictionCard, PredictionNote } from '../../../components/app/predictions.jsx';
 import disclaimer from '../../../content/legal/predictions-disclaimer.md?raw';
 import { useContent } from '../../../lib/policy.js';
@@ -56,67 +53,6 @@ function DisclaimerGate({ version }) {
   );
 }
 
-/** Buy 30 days of live access, by card or crypto. */
-function PlanPanel({ plan, coins }) {
-  const [crypto, setCrypto] = useState(null);
-  const [coin, setCoin] = useState('');
-  const start = useMutation({
-    mutationFn: (body) => post('/predictions/plan/checkout', body),
-    onSuccess: ({ payment }) =>
-      payment.provider === 'paystack'
-        ? window.location.assign(payment.checkoutUrl)
-        : setCrypto(payment),
-  });
-  if (crypto) return <CryptoPanel initial={crypto} />;
-  if (!plan.priceUsdCents) return null;
-  const chosen = coin || coins[0];
-  return (
-    <div className="space-y-3 rounded-xl border border-gold-500/40 bg-navy-900 p-5 text-sm">
-      <p className="text-ink-100">
-        {plan.includedWithSubscription
-          ? 'Live access comes with any active strategy subscription, or '
-          : 'Get live access: '}
-        {formatMoney(plan.priceUsdCents, 'USD')} for 30 days. You see every call the moment it is
-        published, with all its levels.
-      </p>
-      <div className="flex flex-wrap items-end gap-3">
-        <Button
-          loading={start.isPending && start.variables?.provider === 'paystack'}
-          onClick={() => start.mutate({ provider: 'paystack' })}
-        >
-          Pay by card
-        </Button>
-        <label className="text-ink-400">
-          <span className="sr-only">Coin</span>
-          <select
-            value={chosen}
-            onChange={(e) => setCoin(e.target.value)}
-            className={`${field} w-48`}
-          >
-            {coins.map((c) => (
-              <option key={c} value={c}>
-                {COIN_LABEL[c] ?? c.toUpperCase()}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Button
-          variant="secondary"
-          loading={start.isPending && start.variables?.provider === 'nowpayments'}
-          onClick={() => start.mutate({ provider: 'nowpayments', payCurrency: chosen })}
-        >
-          Pay with crypto
-        </Button>
-      </div>
-      {start.error && (
-        <p role="alert" className="text-loss">
-          {start.error.message}
-        </p>
-      )}
-    </div>
-  );
-}
-
 function FeedBody({ status }) {
   const qc = useQueryClient();
   const [f, setF] = useState({
@@ -136,12 +72,7 @@ function FeedBody({ status }) {
     queryFn: () => get(`/predictions?${qs}`),
     refetchInterval: 60_000,
   });
-  const { data: billing } = useQuery({
-    queryKey: ['billing'],
-    queryFn: () => get('/billing/summary'),
-  });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const preview = data?.access === 'preview';
 
   return (
     <div className="space-y-5">
@@ -169,16 +100,9 @@ function FeedBody({ status }) {
         </nav>
       </header>
       <PredictionNote />
-      {preview && (
-        <div role="status" className="space-y-3">
-          <p className="rounded-lg border border-navy-700 p-4 text-sm text-ink-400">
-            Calls at 50% confidence or below are free and appear live. Stronger calls (above 50%)
-            are for paying members: free members see them {status.plan.previewDelayMinutes} minutes
-            after they are published, with the levels hidden until they settle.
-          </p>
-          {billing && <PlanPanel plan={status.plan} coins={billing.payCurrencies} />}
-        </div>
-      )}
+      <p className="inline-flex rounded-full border border-profit/40 px-3 py-1 text-xs text-profit">
+        Free · full access
+      </p>
       <div className="grid gap-3 sm:grid-cols-5">
         <label className="text-sm text-ink-400">
           Symbol
@@ -240,9 +164,7 @@ function FeedBody({ status }) {
       {!data && <p className="text-ink-400">Loading…</p>}
       {data && !data.items.length && (
         <p className="rounded-lg border border-dashed border-navy-700 p-6 text-sm text-ink-400">
-          {preview
-            ? 'No free calls right now. Stronger calls appear here after a short delay, locked.'
-            : 'No predictions match. New ones appear here the moment they are published.'}
+          No predictions match. New ones appear here the moment they are published.
         </p>
       )}
       <ul className="space-y-3">

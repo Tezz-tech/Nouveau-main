@@ -133,21 +133,17 @@ describe('predictions (Pro)', () => {
     expect(html).toContain('Track record');
   });
 
-  it('a preview viewer sees locked cards and the way to get live access', () => {
+  it('predictions are free and fully visible without a checkout option', () => {
     const html = render(<Feed />, {
-      [K('pred', 'status')]: status(true, 'preview'),
+      [K('pred', 'status')]: status(),
       [K('pred', 'list', 'limit=40')]: {
-        access: 'preview',
-        items: [
-          pred({ locked: true, entryZone: undefined, stopLoss: undefined, takeProfits: undefined }),
-        ],
+        access: 'full',
+        items: [pred()],
       },
-      [K('billing')]: { payCurrencies: ['usdttrc20'] },
     });
-    expect(html).toContain('50% confidence or below are free');
-    expect(html).toContain('levels are hidden');
-    expect(html).toContain('Pay by card');
-    expect(html).not.toContain('1990');
+    expect(html).toContain('Free · full access');
+    expect(html).toContain('1,990');
+    expect(html).not.toContain('Pay by card');
   });
 
   it('the detail page shows levels, the reason and a settled result', () => {
@@ -346,9 +342,6 @@ describe('admin screens', () => {
       [K('admin', 'settings')]: {
         settings: {
           predictionsEnabled: true,
-          predictionsIncludedWithSubscription: false,
-          predictionsMonthlyUsdCents: 1900,
-          predictionsPreviewDelayMinutes: 60,
           predictionsSymbols: ['XAUUSD'],
           predictionsTimeframes: ['H1'],
           predictionsBlockedCountries: [],

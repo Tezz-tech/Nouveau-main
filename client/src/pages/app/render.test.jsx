@@ -16,7 +16,6 @@ import Subscriptions from './Subscriptions.jsx';
 import Activity from './Activity.jsx';
 import Analytics from './Analytics.jsx';
 import Settings from './Settings.jsx';
-import Learn from './Learn.jsx';
 import Referrals from './Referrals.jsx';
 import Notifications from './Notifications.jsx';
 import Me from './Me.jsx';
@@ -250,54 +249,9 @@ function page(element, { user = me(), path = '/', route = '/' } = {}) {
   return clean;
 }
 
-const auto = me();
 const pro = me({ experienceMode: 'pro', userType: 'trader' });
 
 const recorder = createRecorder();
-
-describe('Autopilot', () => {
-  it('home leads with one number, the status line and plain-language alerts', () => {
-    const html = page(<Home />, { user: auto });
-    expect(html).toContain('Your money');
-    expect(html).toContain('Nouveau is trading for you');
-    expect(html).toContain('1 strategy active');
-    expect(html).toContain('Pause Nouveau');
-    expect(html).toContain('A performance fee is ready to pay');
-    expect(html).toContain('Nouveau bought Gold');
-    expect(html).not.toContain('Open positions'); // that is the Pro dashboard
-  });
-  it('strategies are described in plain language with a suggestion', () => {
-    const html = page(<AppStrategies />, { user: auto });
-    expect(html).toContain('What this strategy does');
-    expect(html).toContain('What a bad month looked like');
-    expect(html).toContain('Suggested for you');
-    expect(html).toContain('See detailed stats');
-  });
-  it('activity is a day-by-day story', () => {
-    const html = page(<Activity />, { user: auto });
-    expect(html).toContain('What happened');
-    expect(html).toContain('Nouveau bought Gold');
-  });
-  it('the strategy page offers the three-position risk slider and shows every cost', () => {
-    const html = page(<AppStrategyDetail />, {
-      user: auto,
-      path: '/strategies/gold-steady',
-      route: '/strategies/:slug',
-    });
-    expect(html).toContain('Careful');
-    expect(html).toContain('Balanced');
-    expect(html).toContain('Bold');
-    expect(html).toContain('What you pay');
-    expect(html).toContain('25%');
-    expect(html).toContain('Nothing is copied until you pay');
-  });
-  it('terms are tap-to-explain buttons', () => {
-    const html = page(<Learn />, { user: auto });
-    expect(html).toContain('What is forex?');
-    const strat = page(<AppStrategies />, { user: auto });
-    expect(strat).toContain('aria-expanded="false"'); // glossary buttons and the stats expander
-  });
-});
 
 describe('Pro', () => {
   it('home is a dense dashboard with open positions and analytics', () => {
@@ -336,48 +290,34 @@ describe('Pro', () => {
 describe('shared screens', () => {
   it.each([
     ['subscriptions', <Subscriptions key="Subscriptions" />, 'My strategies'],
-    ['settings', <Settings key="Settings" />, 'Experience'],
+    ['settings', <Settings key="Settings" />, 'Preferences'],
     ['referrals', <Referrals key="Referrals" />, 'WhatsApp'],
     ['notifications', <Notifications key="Notifications" />, 'Fee ready'],
     ['me', <Me key="Me" />, 'Billing'],
-  ])('%s renders in both modes', (_name, el, text) => {
-    for (const user of [auto, pro]) expect(page(el, { user })).toContain(text);
+  ])('%s renders', (_name, el, text) => {
+    expect(page(el, { user: pro })).toContain(text);
   });
-  it('settings offers both modes, 2FA setup and closing the account', () => {
-    const html = page(<Settings />, { user: auto });
-    expect(html).toContain('Autopilot');
-    expect(html).toContain('Pro');
+  it('settings keeps the single account experience and security options', () => {
+    const html = page(<Settings />, { user: pro });
+    expect(html).toContain('Pro experience');
+    expect(html).not.toContain('Autopilot');
     expect(html).toContain('Set up two-step sign-in');
     expect(html).toContain('Close my account');
   });
 });
 
-describe('setup wizard', () => {
-  const at = (step, user = auto) =>
+describe('first visit', () => {
+  const at = (user = pro) =>
     page(<Onboarding />, {
-      user: { ...user, onboarding: { ...user.onboarding, step, completed: false } },
+      user: { ...user, onboarding: { ...user.onboarding, completed: false } },
     });
-  it('autopilot walks goal, risk, suggestion, disclosure, account, start', () => {
-    expect(at('welcome')).toContain('Let&#x27;s start');
-    expect(at('goal')).toContain('What do you want your money to do?');
-    expect(at('risk')).toContain('A few questions about risk');
-    const rec = at('recommend');
-    expect(rec).toContain('We suggest Gold Steady');
-    expect(rec).toContain('What to expect, honestly');
-    expect(rec).toContain('not a forecast');
-    expect(at('disclosure')).toContain('Read this before you begin');
-    expect(at('link')).toContain('Connect your broker account');
-    expect(at('start')).toContain('Start Gold Steady');
-  });
-  it('pro asks how you trade and skips the goal step', () => {
-    const html = at('welcome', pro);
-    expect(html).toContain('A little about how you trade');
+  it('welcomes users and keeps only the required disclosure setup', () => {
+    const html = at();
+    expect(html).toContain('Your account is ready');
+    expect(html).toContain('free AI predictions');
+    expect(html).toContain('Go to your dashboard');
     expect(html).not.toContain('What do you want your money to do?');
-    expect(at('start', pro)).toContain('Browse strategies');
-  });
-  it('tells people who have not verified their email', () => {
-    const html = at('welcome', me({ emailVerified: false }));
-    expect(html).toContain('Please verify your email');
+    expect(html).not.toContain('Connect your broker account');
   });
 });
 

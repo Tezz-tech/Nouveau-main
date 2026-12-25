@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { get } from './api.js';
-import { useAuth } from '../store/auth.js';
 import { formatMoney } from './format.js';
 
 /** The signed-in person as the app sees them: profile, setup state, display currency. */
@@ -13,14 +12,11 @@ export function useMe() {
 }
 
 /**
- * Autopilot (plain, guided) or Pro (dense, detailed). One hook decides, and components adapt to
- * it. Pages are not duplicated per mode.
+ * The app has one Pro experience. Legacy accounts are shown in the same mode as new accounts.
  * @returns {'autopilot'|'pro'}
  */
 export function useExperienceMode() {
-  const { data } = useMe();
-  const fallback = useAuth((s) => s.user?.experienceMode);
-  return data?.experienceMode ?? fallback ?? 'autopilot';
+  return 'pro';
 }
 
 /** Money in the person's display currency. */

@@ -134,18 +134,14 @@ Rules, collection and the currency handling are in `docs/FEES.md`.
 - **Collection** reuses the Phase 4 `Payment`, `PaymentMethod` and `chargeSaved`; billing's
   `fulfil` hands `performance_fee` payments to the fee service.
 
-## Phase 6: the user app in both modes
+## Phase 6: the user app
 
-- **One app, two experiences.** `useExperienceMode()` (backed by `GET /api/me`) decides Autopilot or
-  Pro; pages and components adapt to it instead of being duplicated. `<Term>` explains a word on
-  tap in Autopilot and is plain text in Pro. `experienceMode` is separate from the signup choice
-  (`userType`), so switching later never loses what the person first chose.
-- **Navigation.** Autopilot: Home, Strategies, Activity, Learn, Me. Pro: Dashboard, Strategies,
-  Analytics, Activity, Me. A bottom bar on phones, a top bar on larger screens.
-- **Setup wizard** (`/app/onboarding`) with different steps per mode, saved on the server so a
-  reload resumes. Everyone is sent there until they have answered the risk questions and accepted
-  the current risk disclosure. Linking an account and paying are the last steps and can be done
-  later.
+- **One Pro experience.** Signup asks for email and password. Legacy account records are presented
+  in the same Pro mode; users no longer choose or switch account types.
+- **Navigation.** Dashboard, Predictions, Strategies, Analytics, Activity and Me. A bottom bar on
+  phones, a top bar on larger screens.
+- **First visit** (`/app/onboarding`) is a short welcome and the required risk disclosure. Linking a
+  broker and subscribing to a strategy are optional and can be done later.
 - **Shared logic** is in `packages/shared/experience.js` (risk scoring, strategy recommendation,
   "what to expect" in the person's money, the Careful/Balanced/Bold presets, display conversion)
   with unit tests, so the server and app give the same answers.
@@ -171,15 +167,14 @@ Rules, collection and the currency handling are in `docs/FEES.md`.
   from the price feed (`integrations/prices`, mock or live through MetaApi). Updates only apply if the
   prediction is still in the state it was read in, and graded candles are skipped, so the job is safe
   to repeat. The track record is computed from the predictions themselves (no separate cache).
-- **Access:** Pro mode only, enforced on the server (404 otherwise), then a versioned disclaimer, then
-  `full` or `preview` (delay and redaction in `viewOf`). Live pushes go to each entitled user's room.
-  At large scale this should become a socket room per tier.
+- **Access:** Every signed-in user gets full prediction access at no charge after accepting the
+  versioned disclaimer. The feature can still be disabled globally or by country.
 - **Admin app:** `/admin`, its own layout, API in `routes/adminOps.js` and `services/adminOps.js`.
   Read-only impersonation is a token flag (`ro`) checked in `authenticate`.
 - **KYC:** manual review behind `integrations/kyc` semantics (`services/kyc.js`); files are encrypted
   at rest and opening them is audited.
 - **Settings added:** maintenance mode (503 for customer routes, with sign-in, admin, health, webhooks
-  and the gateway left open), regulator footer text, KYC requirement, predictions switches and pricing.
+  and the gateway left open), regulator footer text, KYC requirement and predictions switches.
 
 ## Phase 8: compliance, hardening, launch
 

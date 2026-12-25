@@ -87,9 +87,6 @@ export const settingsPatchSchema = z
     riskToleranceMode: z.enum(['off', 'warn', 'hide']),
     predictionsEnabled: z.boolean(),
     predictionsBlockedCountries: z.array(z.string().length(2).toUpperCase()).max(250),
-    predictionsIncludedWithSubscription: z.boolean(),
-    predictionsMonthlyUsdCents: z.number().int().min(0).max(1_000_000),
-    predictionsPreviewDelayMinutes: z.number().int().min(0).max(10_080),
     predictionsSymbols: z
       .array(
         z
