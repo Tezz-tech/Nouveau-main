@@ -23,7 +23,6 @@ const NAV = {
     ['/app', 'Dashboard', true],
     ['/app/predictions', 'Predictions'],
     ['/app/strategies', 'Strategies'],
-    ['/app/analytics', 'Analytics'],
     ['/app/activity', 'Activity'],
     ['/app/me', 'Me'],
   ],

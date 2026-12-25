@@ -1,3 +1,4 @@
+import { Navigate } from 'react-router-dom';
 import PublicLayout from './components/layout/PublicLayout.jsx';
 import RouteError from './components/RouteError.jsx';
 import Landing from './pages/Landing.jsx';
@@ -66,7 +67,8 @@ export const routes = [
       { path: 'strategies/:slug', ...lazyRoute(() => import('./pages/app/AppStrategyDetail.jsx')) },
       { path: 'subscriptions', ...lazyRoute(() => import('./pages/app/Subscriptions.jsx')) },
       { path: 'activity', ...lazyRoute(() => import('./pages/app/Activity.jsx')) },
-      { path: 'analytics', ...lazyRoute(() => import('./pages/app/Analytics.jsx')) },
+      // Analytics is now part of Activity; old links and bookmarks still arrive.
+      { path: 'analytics', element: <Navigate to="/app/activity" replace /> },
       { path: 'learn', ...lazyRoute(() => import('./pages/app/Learn.jsx')) },
       { path: 'me', ...lazyRoute(() => import('./pages/app/Me.jsx')) },
       { path: 'settings', ...lazyRoute(() => import('./pages/app/Settings.jsx')) },

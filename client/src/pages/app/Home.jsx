@@ -323,7 +323,7 @@ function ProDashboard() {
       <section className="rounded-xl border border-navy-700 bg-navy-900 p-6">
         <div className="flex items-baseline justify-between">
           <h2 className="font-display text-xl text-ink-100">Strategy performance</h2>
-          <Link to="/app/analytics" className="text-sm text-gold-400 underline underline-offset-2">
+          <Link to="/app/activity" className="text-sm text-gold-400 underline underline-offset-2">
             Full analytics
           </Link>
         </div>

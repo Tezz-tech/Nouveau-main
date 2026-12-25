@@ -7,6 +7,7 @@ import Button from '../../components/ui/Button.jsx';
 import { Pnl } from '../../components/app/dashboard.jsx';
 import { StoryItem } from '../../components/app/Story.jsx';
 import { groupByDay } from '../../lib/story.js';
+import Analytics from './Analytics.jsx';
 
 const when = (d) =>
   new Date(d).toLocaleString('en-GB', {
@@ -55,6 +56,13 @@ export default function Activity() {
             )}
           </p>
         </section>
+      )}
+
+      {mode === 'pro' && (
+        <>
+          <Analytics />
+          <h2 className="font-display text-2xl text-ink-100">Trades</h2>
+        </>
       )}
 
       <div role="group" aria-label="Show" className="flex gap-2">

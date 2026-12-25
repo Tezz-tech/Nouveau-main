@@ -5,7 +5,7 @@ import { formatMoney } from '../../lib/format.js';
 import PnlBadge from '../../components/ui/PnlBadge.jsx';
 import Term from '../../components/app/Term.jsx';
 
-/** Pro analytics: closed-trade results per strategy, in the currency of each account. */
+/** Pro analytics, shown on the Activity page: closed-trade results per strategy, in each account's currency. */
 export default function Analytics() {
   const { data, isLoading } = useQuery({
     queryKey: ['analytics'],
@@ -16,7 +16,7 @@ export default function Analytics() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl text-ink-100">Analytics</h1>
+      <h2 className="font-display text-2xl text-ink-100">Performance</h2>
       <p className="max-w-2xl text-sm text-ink-400">
         Results from closed trades copied to your accounts, shown in each account&apos;s own
         currency. Trades still open are not counted. Past results do not predict future ones.
@@ -38,7 +38,7 @@ export default function Analytics() {
             className="rounded-xl border border-navy-700 bg-navy-900 p-6"
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="font-display text-xl text-ink-100">{x.strategy.name}</h2>
+              <h3 className="font-display text-xl text-ink-100">{x.strategy.name}</h3>
               <span className="text-xs capitalize text-ink-400">{x.status.replace('_', ' ')}</span>
             </div>
             {x.trades === 0 ? (
