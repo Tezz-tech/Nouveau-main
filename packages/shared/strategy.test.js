@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { judgeBacktest } from './backtest.js';
 import { sma, ema, rsi, atr, adx, macd, highestBefore, lowestBefore } from './indicators.js';
 import {
   buildSignal,
@@ -430,5 +431,26 @@ describe('backtest', () => {
     const r = runBacktest(winner(), rising(10), { source: 'test' });
     expect(r.trades).toBe(0);
     expect(r.winRatePct).toBeNull();
+  });
+});
+
+describe('backtest verdict', () => {
+  const good = {
+    trades: 40,
+    avgR: 0.3,
+    profitFactor: 1.6,
+    maxDrawdownPct: 6,
+    outOfSample: { avgR: 0.2 },
+  };
+  it('passes a strategy that clears every check and fails one that misses any', () => {
+    expect(judgeBacktest(good).passed).toBe(true);
+    for (const bad of [
+      { trades: 12 },
+      { avgR: -0.1 },
+      { profitFactor: 1.05 },
+      { maxDrawdownPct: 22 },
+      { outOfSample: { avgR: -0.2 } },
+    ])
+      expect(judgeBacktest({ ...good, ...bad }).passed).toBe(false);
   });
 });

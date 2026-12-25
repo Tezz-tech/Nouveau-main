@@ -91,6 +91,20 @@ describe('strategy studio', () => {
     expect((await api.post(`/studio/defs/${id}/approve`)).status).toBe(409);
   });
 
+  it('will not approve rules that fail the test on real prices', async () => {
+    const { api } = await setup();
+    const id = (await api.post('/studio/defs', { def: defaultStrategy() })).body.def.id;
+    env.prices.setBars('XAUUSD', 'H1', climb(700));
+    await api.post(`/studio/defs/${id}/backtest`);
+    await StrategyDef.updateOne(
+      { _id: id },
+      { 'backtest.source': 'live', 'backtest.summary.trades': 3 },
+    );
+    const res = await api.post(`/studio/defs/${id}/approve`);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('failed_backtest');
+  });
+
   it('only a super admin approves; a customer cannot reach the studio', async () => {
     const { api } = await setup();
     const id = (await api.post('/studio/defs', { def: defaultStrategy() })).body.def.id;

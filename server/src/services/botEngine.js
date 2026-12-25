@@ -5,9 +5,10 @@ import {
   warmupBars,
 } from '@nouveau/shared/strategy';
 import { parseStrategy } from '@nouveau/shared/strategy-schemas';
-import { runBacktest } from '@nouveau/shared/backtest';
+import { judgeBacktest, runBacktest } from '@nouveau/shared/backtest';
 import { getPrices } from '../integrations/prices/index.js';
 import { AppError } from '../lib/errors.js';
+import { logger } from '../lib/logger.js';
 import { Bot } from '../models/Bot.js';
 import { AiCall, BotSignal, MarketEvent, StrategyDef } from '../models/BotEngine.js';
 import { audit } from './audit.js';
@@ -129,13 +130,23 @@ export async function retireDef(actor, id, req) {
 
 // ---------- backtest ----------
 
-export async function backtestDef(actor, id, { bars = 2000, costPips } = {}, req) {
+export async function backtestDef(actor, id, { bars = MAX_BACKTEST_BARS, costPips } = {}, req) {
   const d = await getDef(id);
   const prices = getPrices();
   const tf = TIMEFRAMES_MS[d.timeframe];
   const n = Math.min(MAX_BACKTEST_BARS, Math.max(warmupBars(d.def) + 200, bars));
   const to = Math.floor(Date.now() / tf) * tf;
-  const data = await prices.bars(d.symbol, d.timeframe, to - n * tf, to);
+  let data;
+  try {
+    data = await prices.bars(d.symbol, d.timeframe, to - n * tf, to);
+  } catch (err) {
+    logger.warn({ err: err.message }, 'No prices for a backtest');
+    throw new AppError(
+      503,
+      'no_prices',
+      'Past prices could not be read. Check that a broker account is connected, then test again.',
+    );
+  }
   if (data.length < warmupBars(d.def) + 50)
     throw new AppError(
       422,
@@ -161,7 +172,11 @@ export async function backtestDef(actor, id, { bars = 2000, costPips } = {}, req
   return { result, def: d };
 }
 
-/** Approval needs a backtest of this exact revision. Mock-price results are allowed only for paper use. */
+/**
+ * Approval needs a backtest of this exact revision, and on real prices it must pass. Results on
+ * simulated prices say nothing about the market, so they are not judged: they only allow paper and
+ * demo use.
+ */
 export async function approveDef(actor, id, req) {
   const d = await getDef(id);
   if (d.status === 'retired') throw new AppError(409, 'retired', 'These rules are retired.');
@@ -172,6 +187,18 @@ export async function approveDef(actor, id, req) {
       'needs_backtest',
       'Run a backtest on the current rules before approving them.',
     );
+  if (d.backtest.source !== 'mock') {
+    const verdict = judgeBacktest(d.backtest.summary);
+    if (!verdict.passed)
+      throw new AppError(
+        409,
+        'failed_backtest',
+        `This strategy did not pass the test on past prices: ${verdict.checks
+          .filter((c) => !c.ok)
+          .map((c) => `${c.label} (was ${c.value})`)
+          .join('; ')}.`,
+      );
+  }
   d.status = 'approved';
   d.approvedBy = actor;
   d.approvedAt = new Date();

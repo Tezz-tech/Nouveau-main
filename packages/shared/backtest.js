@@ -15,6 +15,43 @@ export const DEFAULT_COST_PIPS = Object.freeze({ XAUUSD: 3, EURUSD: 1, GBPUSD: 1
 
 const round = (n, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
 
+/** What a test on past prices must show before rules may be approved. */
+export const BACKTEST_PASS = Object.freeze({
+  minTrades: 30,
+  minProfitFactor: 1.2,
+  maxDrawdownPct: 15,
+});
+
+/** The pass or fail verdict on a backtest result, with the reason for each check. */
+export function judgeBacktest(r, need = BACKTEST_PASS) {
+  const later = r.outOfSample?.avgR;
+  const checks = [
+    {
+      label: `At least ${need.minTrades} trades`,
+      value: `${r.trades}`,
+      ok: r.trades >= need.minTrades,
+    },
+    { label: 'Makes money after costs', value: `${r.avgR ?? '–'} R a trade`, ok: r.avgR > 0 },
+    {
+      label: `Profit factor ${need.minProfitFactor} or better`,
+      value: `${r.profitFactor ?? '–'}`,
+      // No losing trade leaves the factor undefined; that is not a failure if money was made.
+      ok: r.profitFactor == null ? r.avgR > 0 : r.profitFactor >= need.minProfitFactor,
+    },
+    {
+      label: `Worst drop no more than ${need.maxDrawdownPct}%`,
+      value: `${r.maxDrawdownPct}%`,
+      ok: r.maxDrawdownPct <= need.maxDrawdownPct,
+    },
+    {
+      label: 'Still makes money on the latest 30% of trades',
+      value: `${later ?? '–'} R a trade`,
+      ok: later > 0,
+    },
+  ];
+  return { passed: checks.every((c) => c.ok), checks };
+}
+
 function stats(trades, riskPct, startEquity = 10_000) {
   if (!trades.length)
     return {

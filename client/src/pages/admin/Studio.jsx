@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { judgeBacktest } from '@nouveau/shared/backtest';
 import { del, get, post, put } from '../../lib/api.js';
 import { useAuth } from '../../store/auth.js';
 import Button from '../../components/ui/Button.jsx';
@@ -180,11 +181,41 @@ function Stat({ label, value }) {
   );
 }
 
+function Verdict({ result }) {
+  const { passed, checks } = judgeBacktest(result);
+  const real = result.source !== 'mock';
+  return (
+    <div
+      role="status"
+      className={`rounded-lg border p-4 ${passed ? 'border-profit/50' : 'border-loss/50'}`}
+    >
+      <p className={`font-display text-xl ${passed ? 'text-profit' : 'text-loss'}`}>
+        {passed ? 'Passed: good enough to use' : 'Failed: not good enough'}
+      </p>
+      <ul className="mt-2 space-y-1 text-sm">
+        {checks.map((c) => (
+          <li key={c.label} className={c.ok ? 'text-ink-100' : 'text-loss'}>
+            {c.ok ? '✓' : '✗'} {c.label} <span className="text-ink-400">({c.value})</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-ink-400">
+        {!real
+          ? 'Simulated prices: this verdict is only a demonstration and does not block approval.'
+          : passed
+            ? 'A super admin can now approve it. Passing does not promise future profit.'
+            : 'It cannot be approved or given to a bot. Change the rules and save to test again.'}
+      </p>
+    </div>
+  );
+}
+
 export function BacktestView({ result }) {
   if (!result) return null;
   const o = result.outOfSample;
   return (
     <div className="space-y-4">
+      <Verdict result={result} />
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Trades" value={result.trades} />
         <Stat label="Win rate" value={result.winRatePct != null ? `${result.winRatePct}%` : null} />
@@ -218,7 +249,9 @@ export function Editor({ meta, initial, onSaved }) {
   const [problems, setProblems] = useState([]);
   const [result, setResult] = useState(initial.backtest?.summary ?? null);
   const [critique, setCritique] = useState(null);
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(initial.notice ?? '');
+  const [testing, setTesting] = useState(false);
+  const failed = result && result.source !== 'mock' && !judgeBacktest(result).passed;
   const dirty = JSON.stringify(def) !== JSON.stringify(saved.def);
 
   useEffect(() => {
@@ -246,7 +279,20 @@ export function Editor({ meta, initial, onSaved }) {
       : await post('/admin/studio/defs', { def });
     setSaved(r.def);
     setResult(null);
-    onSaved?.(r.def);
+    // Saved rules are tested straight away. A test that cannot run leaves them saved as a draft.
+    setTesting(true);
+    let next = r.def;
+    try {
+      const t = await post(`/admin/studio/defs/${r.def.id}/backtest`, {});
+      next = t.def;
+      setSaved(t.def);
+      setResult(t.result);
+    } catch (e) {
+      next = { ...r.def, notice: `Saved, but not tested. ${e.message}` };
+      setErr(next.notice);
+    }
+    setTesting(false);
+    onSaved?.(next);
   });
   const backtest = run(async () => {
     const r = await post(`/admin/studio/defs/${saved.id}/backtest`, {});
@@ -547,8 +593,12 @@ export function Editor({ meta, initial, onSaved }) {
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Button onClick={save} disabled={problems.length > 0 || (!dirty && saved.id)}>
-          {saved.id ? 'Save changes' : 'Save as draft'}
+        <Button
+          onClick={save}
+          loading={testing}
+          disabled={problems.length > 0 || (!dirty && saved.id)}
+        >
+          {saved.id ? 'Save and test' : 'Save and test as draft'}
         </Button>
         <Button variant="secondary" onClick={backtest} disabled={!saved.id || dirty}>
           Test on past prices
@@ -561,6 +611,7 @@ export function Editor({ meta, initial, onSaved }) {
             !saved.id ||
             dirty ||
             !saved.backtestCurrent ||
+            failed ||
             saved.status === 'approved'
           }
         >
