@@ -7,6 +7,7 @@ import { validate } from '../middleware/validate.js';
 import { ALL_AGENT_SYMBOLS, TIER_KEYS } from '../services/agentRisk.js';
 import {
   agentState,
+  agentSymbols,
   manageAgent,
   scanAgent,
   closeAgentTrade,
@@ -37,7 +38,10 @@ const connectSchema = z
   .strict();
 const runSchema = z
   .object({
-    symbol: z.enum(ALL_AGENT_SYMBOLS).optional(),
+    symbol: z
+      .string()
+      .regex(/^[A-Z0-9._#-]{2,20}$/)
+      .optional(),
     /** What the admin typed, instead of picking a market. */
     query: z.string().trim().min(2).max(200).optional(),
     mustTrade: z.boolean().default(false),
@@ -57,6 +61,9 @@ export function adminAgentRoutes(r) {
   r.post('/calendar/refresh', async (_req, res) => res.json(await calendar({ refresh: true })));
 
   r.get('/agent', async (req, res) => res.json(await agentState(tierOf(req))));
+  r.get('/agent/symbols', async (req, res) =>
+    res.json({ symbols: await agentSymbols(tierOf(req)) }),
+  );
   // Which MetaApi key is this server using? A short one-way fingerprint, safe to show: lets an admin
   // check the key set on the host is the one they meant, without the key itself ever being shown.
   r.get('/agent/key', requireRole('super_admin'), (_req, res) =>

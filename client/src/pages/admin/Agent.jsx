@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, post } from '../../lib/api.js';
 import Button from '../../components/ui/Button.jsx';
 import { PageHeader, Panel, Tag, field, when } from '../../components/admin/ui.jsx';
+import SymbolPicker from '../../components/admin/SymbolPicker.jsx';
 
 const usd = (v) => (v == null ? '' : `${v < 0 ? '-' : ''}$${Math.abs(v).toFixed(2)}`);
 const KEY = (tier) => ['admin', 'agent', tier];
@@ -135,10 +136,24 @@ export default function Agent() {
     queryFn: () => get(`/admin/agent?tier=${tier}`),
     refetchInterval: 15_000,
   });
+  // Every market the broker offers. Asked again once the account has connected.
+  const symbols =
+    useQuery({
+      queryKey: ['admin', 'agent-symbols', tier, Boolean(data?.account?.connected)],
+      queryFn: () => get(`/admin/agent/symbols?tier=${tier}`),
+    }).data?.symbols ??
+    data?.symbols ??
+    [];
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin', 'agent'] });
   const store = (d) => qc.setQueryData(KEY(tier), d);
   const run = useMutation({
-    mutationFn: () => post('/admin/agent/run', { query: query.trim(), mustTrade, tier }),
+    // A listed market is sent as it is; anything else typed is read as a request.
+    mutationFn: () => {
+      const typed = query.trim();
+      const market = typed.toUpperCase();
+      const what = symbols.includes(market) ? { symbol: market } : { query: typed };
+      return post('/admin/agent/run', { ...what, mustTrade, tier });
+    },
     onSettled: refresh,
   });
   const scan = useMutation({
@@ -225,16 +240,15 @@ export default function Agent() {
             </p>
           )}
           <div className="mt-4 flex flex-wrap items-end gap-3">
-            <label className="w-full text-sm text-ink-400">
-              What should the agent search for?
-              <input
+            <div className="w-full text-sm text-ink-400 sm:w-72">
+              Market
+              <SymbolPicker
+                symbols={symbols}
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                maxLength={200}
-                placeholder="e.g. gold, BTCUSD, or a sell setup on the pound"
+                onChange={setQuery}
                 className={`w-full ${field}`}
               />
-            </label>
+            </div>
             <Button
               disabled={!a.connected || query.trim().length < 2}
               loading={run.isPending}

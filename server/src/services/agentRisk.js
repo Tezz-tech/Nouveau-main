@@ -80,11 +80,16 @@ export function marketsIn(text = '') {
 }
 
 /**
- * Whether a tier may trade a market. The standard agent also takes anything else priced in US
- * dollars, because the risk sums are right for those; Micro keeps to its short list.
+ * Whether a tier may trade a market. The standard agent takes any market the broker offers (the risk
+ * is converted to US dollars before sizing); Micro keeps to its short list.
  */
 export const canTrade = (tier, symbol) =>
-  tierOf(tier).symbols.includes(symbol) || (tier === 'standard' && /^[A-Z]{3,5}USD$/.test(symbol));
+  tierOf(tier).symbols.includes(symbol) ||
+  (tier === 'standard' && /^[A-Z0-9._#-]{2,20}$/.test(symbol));
+
+/** A broker's symbol without its account suffix: "XAUUSDm" and "EURUSD.r" become the plain name. */
+export const plainSymbol = (name) =>
+  name.replace(/\..*$/, '').replace(/(?<=[A-Z0-9])[a-z]{1,2}$/, '');
 
 const r2 = (v) => Math.round(v * 100) / 100;
 

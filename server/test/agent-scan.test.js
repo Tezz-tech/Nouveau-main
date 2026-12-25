@@ -11,7 +11,7 @@ import { Bot } from '../src/models/Bot.js';
 import { Prediction } from '../src/models/Prediction.js';
 import { autoRunAgent, ensureAgentBots, syncAgentTrades } from '../src/services/agent.js';
 import { setAi } from '../src/services/ai.js';
-import { canTrade, marketsIn } from '../src/services/agentRisk.js';
+import { canTrade, marketsIn, plainSymbol } from '../src/services/agentRisk.js';
 
 useTestDb();
 useTradingEnv();
@@ -169,6 +169,21 @@ describe('searching for what the admin typed', () => {
     expect(marketsIn('the best breakout for today')).toEqual([]);
     expect(canTrade('standard', 'BTCUSD')).toBe(true);
     expect(canTrade('micro', 'XAUUSD')).toBe(false);
+    expect(canTrade('standard', 'EURGBP')).toBe(true);
+    expect(plainSymbol('XAUUSDm')).toBe('XAUUSD');
+    expect(plainSymbol('EURUSD.r')).toBe('EURUSD');
+  });
+
+  it('lists the broker markets, and sizes a yen pair in dollars', async () => {
+    await call('post', '/agent/connect', DETAILS);
+    const list = await call('get', '/agent/symbols');
+    expect(list.body.symbols).toContain('USDJPY');
+    expect(list.body.symbols.some((s) => s.endsWith('m'))).toBe(false);
+    const run = await call('post', '/agent/run', { symbol: 'USDJPY', mustTrade: true });
+    expect(run.body.decision.status).toBe('open');
+    // 1.5% of $10,000 at the very most: yen read as dollars would be some 150 times that
+    expect(run.body.decision.riskUsd).toBeGreaterThan(0);
+    expect(run.body.decision.riskUsd).toBeLessThanOrEqual(150);
   });
 
   it('decides on the one market named, scans when none is, and refuses what a tier cannot trade', async () => {

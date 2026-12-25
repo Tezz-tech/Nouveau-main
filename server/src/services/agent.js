@@ -29,6 +29,7 @@ import {
   betterStop,
   canTrade,
   marketsIn,
+  plainSymbol,
   canAddTo,
   capsCheck,
   clampRisk,
@@ -322,12 +323,16 @@ async function placeTrade({
   const wanted = addOnTo
     ? clampRisk(tier, (addOnTo.riskPct ?? 0.5) / 2)
     : clampRisk(tier, setup.riskPct);
+  const rate = await usdPerProfitUnit(broker, cfg.accountId, symbol, spec);
+  if (!rate) return { skipped: `No price to work out the risk on ${symbol} in US dollars.` };
+  // The size of one lot as the risk sums need it: in US dollars per 1.0 of price movement.
+  const contractSize = spec.contractSize * rate;
   const size = sizeTrade({
     tier,
     equity: info.equity,
     riskPct: wanted,
     stopDistance,
-    contractSize: spec.contractSize,
+    contractSize,
     spec,
   });
   if (!size.ok) return { skipped: size.reason };
@@ -350,7 +355,7 @@ async function placeTrade({
     riskUsd: size.riskUsd,
     riskPct: size.riskPct,
     initialRisk: stopDistance,
-    contractSize: spec.contractSize,
+    contractSize,
     addedFrom: addOnTo ? String(addOnTo._id) : undefined,
     added: addOnTo ? true : undefined, // an add-on is never added to again
   };
@@ -493,6 +498,55 @@ export async function publishAgentOutlook(tier = 'standard') {
     resolved: false,
     symbol: { $nin: [...called] },
   });
+}
+
+/** Shown when the broker cannot be asked: the pairs most brokers carry. */
+const COMMON_SYMBOLS = [
+  ...AGENT_TIERS.standard.symbols,
+  'XAGUSD',
+  'BTCUSD',
+  'ETHUSD',
+  'EURGBP',
+  'EURJPY',
+  'GBPJPY',
+  'AUDJPY',
+  'EURAUD',
+];
+
+/** Every market the admin may pick for a tier, from the broker's own list. */
+export async function agentSymbols(tier = 'standard') {
+  const tc = tierOf(tier);
+  if (tier !== 'standard') return tc.symbols;
+  const cfg = await readConfig(tier);
+  if (cfg?.accountId)
+    try {
+      const list = await getAgentBroker().symbols(cfg.accountId);
+      const names = [...new Set(list.map(plainSymbol))].filter((s) => canTrade(tier, s));
+      if (names.length) return names.sort();
+    } catch (err) {
+      logger.warn({ err: err.message }, 'Could not list the broker symbols');
+    }
+  return [...COMMON_SYMBOLS].sort();
+}
+
+/**
+ * US dollars for one unit of the currency a market's profit is paid in (yen for USDJPY, pounds for
+ * EURGBP). Null when the broker has no price to convert with, so the trade is not sized by guesswork.
+ */
+async function usdPerProfitUnit(broker, id, symbol, spec) {
+  const currency = spec.profitCurrency ?? (/^[A-Z]{6}$/.test(symbol) ? symbol.slice(3) : 'USD');
+  if (currency === 'USD') return 1;
+  const list = await broker.symbols(id);
+  for (const [pair, invert] of [
+    [`${currency}USD`, false],
+    [`USD${currency}`, true],
+  ]) {
+    const name = resolveSymbol(list, pair);
+    if (!name) continue;
+    const { bid } = await broker.price(id, name);
+    if (bid > 0) return invert ? 1 / bid : bid;
+  }
+  return null;
 }
 
 /** One decision on one market, and the demo order if the AI chose a side. */
@@ -651,12 +705,17 @@ export async function scanAgent(
       }
       // Can this account afford the cheapest sensible version of a trade here?
       const spec = await broker.spec(cfg.accountId, m.brokerSymbol);
+      const rate = await usdPerProfitUnit(broker, cfg.accountId, m.symbol, spec);
+      if (!rate) {
+        skipped.push(`${m.symbol}: no price to convert its risk`);
+        continue;
+      }
       const probe = sizeTrade({
         tier,
         equity: info.equity,
         riskPct: tc.riskPct.default,
         stopDistance: m.atr14 * 1.5,
-        contractSize: spec.contractSize,
+        contractSize: spec.contractSize * rate,
         spec,
       });
       if (!probe.ok) {
