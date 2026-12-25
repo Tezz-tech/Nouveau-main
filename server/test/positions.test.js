@@ -128,6 +128,10 @@ describe('a customer’s open trades, for the admin', () => {
     });
     const own = await admin(boss.token, 'get', '/trades?source=agent');
     expect(own.body.trades).toMatchObject([{ symbol: 'EURUSD', volume: 0.2, net: 12.5 }]);
+    expect(copied.body.summary).toEqual([
+      { currency: 'USD', trades: 1, wins: 0, profit: 0, loss: -2500, net: -2500 },
+    ]);
+    expect(own.body.summary).toMatchObject([{ wins: 1, profit: 1250, net: 1250 }]);
     expect((await admin(customer.token, 'get', '/trades')).status).toBe(403);
   });
 
@@ -142,6 +146,8 @@ describe('a customer’s open trades, for the admin', () => {
     const other = await sessionFor();
     const theirs = await request(app).get('/api/me/trades').set(bearer(other.token));
     expect(theirs.body.trades).toEqual([]);
+    expect(mine.body.summary).toMatchObject([{ trades: 1, net: -2500 }]);
+    expect(theirs.body.summary).toEqual([]);
     expect((await request(app).get('/api/me/trades')).status).toBe(401);
   });
 

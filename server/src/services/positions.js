@@ -26,6 +26,39 @@ const row = (t) => ({
   currency: t.currency,
 });
 
+/**
+ * Profit and loss over every closed trade that matches, not just the page on screen: one row per
+ * currency, in cents. `scale` turns a field kept in major units (the agent's dollars) into cents.
+ */
+async function profitAndLoss(Model, match, field, scale = 1) {
+  const value = { $ifNull: [`$${field}`, 0] };
+  const rows = await Model.aggregate([
+    { $match: { status: 'closed', ...match } },
+    {
+      $group: {
+        _id: { $ifNull: ['$currency', 'USD'] },
+        trades: { $sum: 1 },
+        wins: { $sum: { $cond: [{ $gt: [value, 0] }, 1, 0] } },
+        profit: { $sum: { $max: [value, 0] } },
+        loss: { $sum: { $min: [value, 0] } },
+      },
+    },
+    { $sort: { _id: 1 } },
+  ]);
+  return rows.map((r) => {
+    const profit = Math.round(r.profit * scale);
+    const loss = Math.round(r.loss * scale);
+    return {
+      currency: r._id,
+      trades: r.trades,
+      wins: r.wins,
+      profit,
+      loss,
+      net: profit + loss,
+    };
+  });
+}
+
 /** A customer's closed copied trades for the admin's customer detail page. */
 export async function userTradeHistory(userId, { before, beforeId, limit = 30 } = {}) {
   const user = await User.findById(userId).select('_id');
@@ -46,6 +79,8 @@ export async function userTradeHistory(userId, { before, beforeId, limit = 30 } 
     .populate('tradingAccount', 'platform login');
   const page = rows.slice(0, limit);
   return {
+    // Totals go with the first page only: they do not change as older trades are loaded.
+    ...(before ? {} : { summary: await profitAndLoss(CopiedTrade, { user: user._id }, 'net') }),
     trades: page.map((t) => ({
       id: String(t._id),
       strategy: t.strategy?.name ?? 'Strategy',
@@ -91,7 +126,11 @@ export async function tradeHistory({ source = 'customers', before, beforeId, lim
   const rows = await query;
   const page = rows.slice(0, limit);
   const last = page.at(-1);
+  const summary = before
+    ? undefined
+    : await profitAndLoss(Model, {}, agent ? 'profit' : 'net', agent ? 100 : 1);
   return {
+    summary,
     trades: page.map((t) => ({
       id: String(t._id),
       symbol: t.symbol,

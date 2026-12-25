@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { get } from '../../lib/api.js';
 import { formatMoney } from '../../lib/format.js';
+import PnlSummary from '../../components/PnlSummary.jsx';
 import Button from '../../components/ui/Button.jsx';
 import { DataTable, PageHeader, when } from '../../components/admin/ui.jsx';
 
@@ -48,6 +49,7 @@ export default function Trades() {
   return (
     <div className="space-y-4">
       <PageHeader title="Trading history" hint="Closed trades, newest first." />
+      <PnlSummary summary={history.data?.pages[0].summary} />
       <div role="group" aria-label="Show" className="flex gap-2">
         {[
           ['customers', 'Customer trades'],

@@ -3,6 +3,7 @@ import { get } from '../../lib/api.js';
 import { formatMoney } from '../../lib/format.js';
 import { useSocketEvent } from '../../lib/socket.js';
 import { symbolName } from '../../lib/me.js';
+import PnlSummary from '../../components/PnlSummary.jsx';
 import Button from '../../components/ui/Button.jsx';
 
 const when = (d) =>
@@ -37,6 +38,7 @@ export default function History() {
   return (
     <div className="space-y-6">
       <h1 className="text-3xl text-ink-100">Trading history</h1>
+      <PnlSummary summary={q.data?.pages[0].summary} />
       {q.error && (
         <p role="alert" className="text-sm text-loss">
           {q.error.message}
